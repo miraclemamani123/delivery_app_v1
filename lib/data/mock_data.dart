@@ -300,7 +300,13 @@ class MockData {
     ),
   ];
 
+  // Dirección de ejemplo precargada en el checkout (ficticia).
+  static const String sampleAddress = 'Jr. Espinar 312, Quillabamba';
+  static const String sampleReference = 'Frente a la plaza de armas, puerta verde';
+
   // Números claramente ficticios: no pertenecen a nadie.
+  static const String yapeNumber = '900 000 000';
+  static const String yapeHolder = 'QuillaExpress (demostración)';
   static const String supportPhone = '900 000 000 (ficticio)';
   static const String supportEmail = 'soporte@quillaexpress.pe';
 }

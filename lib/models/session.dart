@@ -9,6 +9,7 @@ import 'user.dart';
 class Session extends ChangeNotifier {
   final List<User> _users = [...MockData.users];
   User? _currentUser;
+  int _nextOrderNumber = 1043; // los pedidos de ejemplo llegan hasta QX-1042
 
   User? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
@@ -46,6 +47,9 @@ class Session extends ChangeNotifier {
     notifyListeners();
     return null;
   }
+
+  /// Número correlativo para cada pedido nuevo (QX-1043, QX-1044...).
+  String nextOrderId() => 'QX-${_nextOrderNumber++}';
 
   void logout() {
     _currentUser = null;

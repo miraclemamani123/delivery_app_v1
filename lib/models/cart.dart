@@ -54,6 +54,22 @@ class Cart extends ChangeNotifier {
 
   double get total => subtotal + deliveryFee;
 
+  /// Tiempo estimado: el del negocio más lento del carrito (ej. "30-40 min").
+  String get estimatedDeliveryTime {
+    String slowest = '';
+    var slowestMinutes = -1;
+    for (final item in _items) {
+      final time = item.business.deliveryTime;
+      final numbers = RegExp(r'\d+').allMatches(time).map((m) => int.parse(m.group(0)!));
+      final minutes = numbers.isEmpty ? 0 : numbers.last;
+      if (minutes > slowestMinutes) {
+        slowestMinutes = minutes;
+        slowest = time;
+      }
+    }
+    return slowest;
+  }
+
   int quantityOf(String productId) => _find(productId)?.quantity ?? 0;
 
   /// Se puede sumar una unidad más sin pasar ningún tope.

@@ -89,6 +89,7 @@ class _StatusLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = switch (status) {
+      OrderStatus.enPreparacion => theme.colorScheme.tertiary,
       OrderStatus.enCamino => AppColors.secondary,
       OrderStatus.entregado => AppColors.primary,
       OrderStatus.cancelado => theme.colorScheme.error,
