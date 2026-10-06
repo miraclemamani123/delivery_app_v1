@@ -2,9 +2,12 @@
 
 import 'package:flutter/material.dart';
 import '../screens/login_screen.dart';
+import '../models/user.dart';
 import '../screens/orders_screen.dart';
+import '../screens/partner_status_screen.dart';
 import '../screens/register_screen.dart';
 import 'cart_icon_button.dart';
+import 'role_guard.dart';
 import 'session_scope.dart';
 
 /// AppBar principal: "QuillaExpress" a la izquierda y, a la derecha,
@@ -78,6 +81,17 @@ class _AuthButtons extends StatelessWidget {
 
   const _AuthButtons({required this.compact});
 
+  /// Abre Login o Registro y, si el usuario entra, lo lleva a la pantalla
+  /// de su rol. Se guardan navigator y sesión antes, porque al iniciar
+  /// sesión estos botones desaparecen del AppBar.
+  Future<void> _openAuthScreen(BuildContext context, Widget screen) async {
+    final navigator = Navigator.of(context);
+    final session = SessionScope.read(context);
+    final loggedIn = await navigator.push<bool>(MaterialPageRoute(builder: (_) => screen));
+    final user = session.currentUser;
+    if (loggedIn == true && user != null) openRoleHome(navigator, user);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -90,10 +104,7 @@ class _AuthButtons extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         TextButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
-          ),
+          onPressed: () => _openAuthScreen(context, const LoginScreen()),
           // El TextButton del tema es verde: sobre el AppBar verde se usa onPrimary.
           style: TextButton.styleFrom(
             foregroundColor: theme.colorScheme.onPrimary,
@@ -105,10 +116,7 @@ class _AuthButtons extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         ElevatedButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const RegisterScreen()),
-          ),
+          onPressed: () => _openAuthScreen(context, const RegisterScreen()),
           style: ElevatedButton.styleFrom(
             textStyle: textStyle,
             padding: padding,
@@ -121,9 +129,10 @@ class _AuthButtons extends StatelessWidget {
   }
 }
 
-enum _UserAction { orders, logout }
+enum _UserAction { orders, myApplication, logout }
 
-/// Menú del usuario con sesión: su nombre, "Mis Pedidos" y "Cerrar sesión".
+/// Menú del usuario con sesión: su nombre, las opciones de su rol
+/// y "Cerrar sesión".
 class _UserMenu extends StatelessWidget {
   const _UserMenu();
 
@@ -133,6 +142,8 @@ class _UserMenu extends StatelessWidget {
     switch (action) {
       case _UserAction.orders:
         Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersScreen()));
+      case _UserAction.myApplication:
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerStatusScreen()));
       case _UserAction.logout:
         SessionScope.read(context).logout();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -161,14 +172,24 @@ class _UserMenu extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: _UserAction.orders,
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.receipt_long_outlined),
-            title: Text('Mis Pedidos'),
+        if (user.role == UserRole.cliente)
+          const PopupMenuItem(
+            value: _UserAction.orders,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.receipt_long_outlined),
+              title: Text('Mis Pedidos'),
+            ),
           ),
-        ),
+        if (user.role == UserRole.negocio || user.role == UserRole.repartidor)
+          const PopupMenuItem(
+            value: _UserAction.myApplication,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.assignment_outlined),
+              title: Text('Mi solicitud'),
+            ),
+          ),
         const PopupMenuItem(
           value: _UserAction.logout,
           child: ListTile(

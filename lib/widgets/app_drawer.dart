@@ -7,11 +7,25 @@ import '../screens/categories_screen.dart';
 import '../screens/favorites_screen.dart';
 import '../screens/help_screen.dart';
 import '../screens/login_screen.dart';
+import '../models/user.dart';
 import '../screens/orders_screen.dart';
+import '../screens/partner_status_screen.dart';
+import 'role_guard.dart';
 import 'session_scope.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
+
+  /// Cierra el drawer, abre el login y, si el usuario entra, lo lleva a la
+  /// pantalla de su rol.
+  Future<void> _openLogin(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final session = SessionScope.read(context);
+    navigator.pop();
+    final loggedIn = await navigator.push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    final user = session.currentUser;
+    if (loggedIn == true && user != null) openRoleHome(navigator, user);
+  }
 
   /// Cierra el drawer y abre la pantalla indicada.
   void _open(BuildContext context, Widget screen) {
@@ -33,7 +47,13 @@ class AppDrawer extends StatelessWidget {
             _DrawerItem(
               icon: Icons.login,
               label: 'Iniciar sesión',
-              onTap: () => _open(context, const LoginScreen()),
+              onTap: () => _openLogin(context),
+            ),
+          if (session.hasRole({UserRole.negocio, UserRole.repartidor}))
+            _DrawerItem(
+              icon: Icons.assignment_outlined,
+              label: 'Mi solicitud',
+              onTap: () => _open(context, const PartnerStatusScreen()),
             ),
           _DrawerItem(
             icon: Icons.home_outlined,

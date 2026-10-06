@@ -11,7 +11,7 @@ class Business {
   final String deliveryTime; // ej. "25-35 min"
   final double rating; // de 1.0 a 5.0
   final double deliveryFee; // costo de envío en S/
-  final String logoUrl;
+  final String? logoUrl; // null: negocio nuevo sin logo (ícono de relleno)
   final List<Product> products;
 
   const Business({
@@ -23,7 +23,7 @@ class Business {
     required this.deliveryTime,
     required this.rating,
     required this.deliveryFee,
-    required this.logoUrl,
+    this.logoUrl,
     required this.products,
   });
 }

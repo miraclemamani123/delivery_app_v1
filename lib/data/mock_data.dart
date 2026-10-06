@@ -7,6 +7,7 @@
 
 import '../models/business.dart';
 import '../models/order.dart';
+import '../models/partner_application.dart';
 import '../models/product.dart';
 import '../models/user.dart';
 
@@ -27,6 +28,107 @@ class MockData {
       phone: '900000009',
       password: 'admin123',
       role: UserRole.superadmin,
+    ),
+    // Tienen una solicitud pendiente (ver businessApplications y courierApplications).
+    User(
+      name: 'Rosa Demo',
+      email: 'negocio@quillaexpress.test',
+      phone: '900000010',
+      password: 'negocio123',
+      role: UserRole.negocio,
+    ),
+    User(
+      name: 'Luis Demo',
+      email: 'repartidor@quillaexpress.test',
+      phone: '900000020',
+      password: 'repartidor123',
+      role: UserRole.repartidor,
+    ),
+  ];
+
+  // Valores iniciales de un negocio recién registrado.
+  static const String newBusinessDeliveryTime = '30-45 min';
+  static const double newBusinessDeliveryFee = 3.50;
+
+  /// Solicitudes de negocios: los 4 negocios de ejemplo ya aprobados y una
+  /// solicitud pendiente para la demo. RUC y correos ficticios.
+  static final List<BusinessApplication> businessApplications = [
+    BusinessApplication(
+      id: 'b1',
+      ownerEmail: 'fogon@quillaexpress.test',
+      phone: '900000101',
+      date: '02/09/2026',
+      status: ApplicationStatus.aprobado,
+      ruc: '20000000001',
+      business: businesses[0],
+    ),
+    BusinessApplication(
+      id: 'b2',
+      ownerEmail: 'selvadorada@quillaexpress.test',
+      phone: '900000102',
+      date: '03/09/2026',
+      status: ApplicationStatus.aprobado,
+      business: businesses[1],
+    ),
+    BusinessApplication(
+      id: 'b3',
+      ownerEmail: 'fruteria@quillaexpress.test',
+      phone: '900000103',
+      date: '05/09/2026',
+      status: ApplicationStatus.aprobado,
+      business: businesses[2],
+    ),
+    BusinessApplication(
+      id: 'b4',
+      ownerEmail: 'farmacia@quillaexpress.test',
+      phone: '900000104',
+      date: '08/09/2026',
+      status: ApplicationStatus.aprobado,
+      ruc: '20000000004',
+      business: businesses[3],
+    ),
+    const BusinessApplication(
+      id: 'b5',
+      ownerEmail: 'negocio@quillaexpress.test',
+      phone: '900000010',
+      date: '04/10/2026',
+      status: ApplicationStatus.pendiente,
+      ruc: '10000000005',
+      business: Business(
+        id: 'b5',
+        name: 'Juguería La Cocona Feliz',
+        category: 'Juguería',
+        description: 'Jugos naturales y batidos con frutas del valle de La Convención.',
+        address: 'Jr. Bolognesi 150, Quillabamba',
+        deliveryTime: newBusinessDeliveryTime,
+        rating: 0,
+        deliveryFee: newBusinessDeliveryFee,
+        products: [],
+      ),
+    ),
+  ];
+
+  /// Solicitudes de repartidores: una aprobada y una pendiente para la demo.
+  /// Placas ficticias.
+  static const List<CourierApplication> courierApplications = [
+    CourierApplication(
+      id: 'r1',
+      ownerEmail: 'carlos@quillaexpress.test',
+      phone: '900000201',
+      date: '15/09/2026',
+      status: ApplicationStatus.aprobado,
+      name: 'Carlos Demo',
+      vehicle: VehicleType.bicicleta,
+    ),
+    CourierApplication(
+      id: 'r2',
+      ownerEmail: 'repartidor@quillaexpress.test',
+      phone: '900000020',
+      date: '04/10/2026',
+      status: ApplicationStatus.pendiente,
+      name: 'Luis Demo',
+      vehicle: VehicleType.moto,
+      plate: '0000-XX',
     ),
   ];
 

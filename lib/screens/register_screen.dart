@@ -7,6 +7,7 @@ import '../core/utils/payment_validators.dart';
 import '../data/mock_data.dart';
 import '../models/partner_application.dart';
 import '../models/user.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/selectable_option_tile.dart';
 import '../widgets/session_scope.dart';
@@ -103,9 +104,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Cuenta creada. ¡Bienvenido(a), ${session.currentUser!.firstName}!')),
-    );
+    // Negocios y repartidores quedan como solicitud pendiente.
+    final partners = PartnerScope.read(context);
+    final email = session.currentUser!.email;
+    if (_role == UserRole.negocio) {
+      partners.submitBusiness(
+        ownerEmail: email,
+        name: _businessNameController.text,
+        category: _businessCategory!,
+        address: _businessAddressController.text,
+        phone: PaymentValidators.digitsOnly(_businessPhoneController.text),
+        description: _businessDescriptionController.text,
+        ruc: _rucController.text,
+      );
+    } else if (_role == UserRole.repartidor) {
+      partners.submitCourier(
+        ownerEmail: email,
+        name: _nameController.text,
+        phone: session.currentUser!.phone,
+        vehicle: _vehicle,
+        plate: _plateController.text,
+      );
+    }
+
+    final message = _role == UserRole.cliente
+        ? 'Cuenta creada. ¡Bienvenido(a), ${session.currentUser!.firstName}!'
+        : 'Solicitud enviada. Te avisaremos cuando sea revisada.';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     Navigator.pop(context, true);
   }
 
