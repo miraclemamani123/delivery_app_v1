@@ -1,0 +1,172 @@
+// lib/screens/product_detail_screen.dart
+
+import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
+import '../models/business.dart';
+import '../models/product.dart';
+import '../widgets/app_image.dart';
+import '../widgets/cart_icon_button.dart';
+import '../widgets/cart_scope.dart';
+import '../widgets/responsive_center.dart';
+import 'cart_screen.dart';
+
+/// Detalle de un producto: foto grande, descripción, precio y botón "Agregar".
+class ProductDetailScreen extends StatefulWidget {
+  final Product product;
+  final Business business;
+
+  const ProductDetailScreen({super.key, required this.product, required this.business});
+
+  @override
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  // En pantallas de al menos este ancho, foto e información van lado a lado.
+  static const double _wideBreakpoint = 700;
+
+  int _quantity = 1;
+
+  void _addToCart() {
+    CartScope.read(context).add(widget.product, widget.business, quantity: _quantity);
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Agregado al carrito: $_quantity x ${widget.product.name}'),
+        action: SnackBarAction(
+          label: 'Ver carrito',
+          onPressed: () {
+            // El usuario pudo haber salido de esta pantalla antes de tocar.
+            if (!mounted) return;
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CartScreen()),
+            );
+          },
+        ),
+      ),
+    );
+    setState(() => _quantity = 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.product.name),
+        actions: const [CartIconButton()],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: ResponsiveCenter(
+          maxWidth: 1000,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= _wideBreakpoint;
+
+              if (isWide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: AppImage(
+                        path: widget.product.imageUrl,
+                        width: double.infinity,
+                        height: 380,
+                        borderRadius: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 24),
+                    Expanded(child: _buildInfo(context)),
+                  ],
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppImage(
+                    path: widget.product.imageUrl,
+                    width: double.infinity,
+                    height: 260,
+                    borderRadius: 16,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildInfo(context),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfo(BuildContext context) {
+    final theme = Theme.of(context);
+    final product = widget.product;
+    final total = product.price * _quantity;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(product.name, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Icon(Icons.storefront, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                widget.business.name,
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'S/ ${product.price.toStringAsFixed(2)}',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: AppColors.secondary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text('Descripción', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(product.description, style: theme.textTheme.bodyLarge),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Text('Cantidad', style: theme.textTheme.titleMedium),
+            const Spacer(),
+            IconButton.outlined(
+              tooltip: 'Quitar uno',
+              onPressed: _quantity > 1 ? () => setState(() => _quantity--) : null,
+              icon: const Icon(Icons.remove),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text('$_quantity', style: theme.textTheme.titleLarge),
+            ),
+            IconButton.outlined(
+              tooltip: 'Agregar uno',
+              onPressed: () => setState(() => _quantity++),
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          onPressed: _addToCart,
+          style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+          icon: const Icon(Icons.add_shopping_cart),
+          label: Text('Agregar · S/ ${total.toStringAsFixed(2)}'),
+        ),
+      ],
+    );
+  }
+}
