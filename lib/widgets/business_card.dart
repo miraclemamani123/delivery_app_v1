@@ -71,32 +71,47 @@ class BusinessCard extends StatelessWidget {
                   ),
                   const Icon(Icons.star, size: 18, color: AppColors.secondary),
                   const SizedBox(width: 2),
-                  Text(business.rating.toStringAsFixed(1), style: theme.textTheme.labelLarge),
+                  Text(business.ratingLabel, style: theme.textTheme.labelLarge),
                 ],
               ),
               const SizedBox(height: 10),
-              // Productos principales renderizados de golpe (scroll horizontal).
-              // La altura se ajusta al contenido: no hay overflow con texto grande.
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Negocio aprobado pero sin productos todavía: no hay nada que pedir.
+              if (business.products.isEmpty)
+                Row(
                   children: [
-                    for (final product in mainProducts) ...[
-                      ProductItem(
-                        product: product,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ProductDetailScreen(product: product, business: business),
+                    Icon(Icons.inventory_2_outlined, color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Pronto agregará sus productos',
+                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                // Productos principales renderizados de golpe (scroll horizontal).
+                // La altura se ajusta al contenido: no hay overflow con texto grande.
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final product in mainProducts) ...[
+                        ProductItem(
+                          product: product,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ProductDetailScreen(product: product, business: business),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
+                        const SizedBox(width: 10),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
               if (hiddenCount > 0)
                 Align(
                   alignment: Alignment.centerRight,

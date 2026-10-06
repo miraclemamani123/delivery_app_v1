@@ -41,7 +41,26 @@ class BusinessDetailScreen extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _ProductsGrid(business: business),
+                child: business.products.isEmpty
+                    ? Card(
+                        margin: EdgeInsets.zero,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Icon(Icons.inventory_2_outlined, color: theme.colorScheme.onSurfaceVariant),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Pronto agregará sus productos',
+                                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : _ProductsGrid(business: business),
               ),
             ],
           ),
@@ -102,7 +121,7 @@ class _BusinessHeader extends StatelessWidget {
                 _InfoTag(
                   icon: Icons.star,
                   iconColor: AppColors.secondary,
-                  text: business.rating.toStringAsFixed(1),
+                  text: business.ratingLabel,
                 ),
                 _InfoTag(icon: Icons.schedule, text: business.deliveryTime),
                 _InfoTag(

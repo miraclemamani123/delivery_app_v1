@@ -1,18 +1,20 @@
 // lib/screens/home_screen.dart
 
 import 'package:flutter/material.dart';
-import '../data/mock_data.dart';
 import '../widgets/custom_app_bar.dart';
 import '../widgets/business_card.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 
+/// Inicio: negocios aprobados de Quillabamba (del repositorio en memoria).
+/// Cada tarjeta muestra directamente sus productos principales.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final businesses = MockData.businesses;
+    final businesses = PartnerScope.of(context).approvedBusinesses;
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -21,13 +23,15 @@ class HomeScreen extends StatelessWidget {
       ),
       drawer: const AppDrawer(),
       body: ResponsiveCenter(
-        child: ListView.builder(
-          padding: const EdgeInsets.only(top: 8, bottom: 16),
-          itemCount: businesses.length,
-          itemBuilder: (context, index) {
-            return BusinessCard(business: businesses[index]);
-          },
-        ),
+        child: businesses.isEmpty
+            ? const Center(child: Text('Todavía no hay negocios disponibles.'))
+            : ListView.builder(
+                padding: const EdgeInsets.only(top: 8, bottom: 16),
+                itemCount: businesses.length,
+                itemBuilder: (context, index) {
+                  return BusinessCard(business: businesses[index]);
+                },
+              ),
       ),
     );
   }

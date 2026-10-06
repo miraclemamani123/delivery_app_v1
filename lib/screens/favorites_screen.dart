@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
 import '../widgets/business_card.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 
 /// Negocios marcados como favoritos (datos de ejemplo).
@@ -11,7 +12,11 @@ class FavoritesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final favorites = MockData.favoriteBusinesses;
+    // Solo los favoritos que siguen aprobados (un suspendido no aparece).
+    final favorites = PartnerScope.of(context)
+        .approvedBusinesses
+        .where((business) => MockData.favoriteBusinessIds.contains(business.id))
+        .toList();
     final theme = Theme.of(context);
 
     return Scaffold(

@@ -8,6 +8,7 @@ import '../data/mock_data.dart';
 import '../models/cart.dart';
 import '../models/order.dart';
 import '../widgets/cart_scope.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/selectable_option_tile.dart';
 import '../widgets/session_scope.dart';
@@ -94,6 +95,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final cart = CartScope.read(context);
     final session = SessionScope.read(context);
+
+    // Un negocio pudo ser suspendido mientras se llenaba el checkout.
+    final partners = PartnerScope.read(context);
+    if (!cart.items.every((item) => partners.isBusinessAvailable(item.business.id))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Un negocio de tu pedido ya no está disponible. Revisa tu carrito.')),
+      );
+      return;
+    }
 
     if (_method == PaymentMethod.yapePlin) {
       final paid = await Navigator.push<bool>(

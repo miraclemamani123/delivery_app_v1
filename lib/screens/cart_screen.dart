@@ -7,6 +7,7 @@ import '../models/cart.dart';
 import '../models/cart_item.dart';
 import '../widgets/app_image.dart';
 import '../widgets/cart_scope.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/session_scope.dart';
 import 'checkout_screen.dart';
@@ -41,6 +42,7 @@ class CartScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = CartScope.of(context);
+    final partners = PartnerScope.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mi Carrito')),
@@ -55,11 +57,21 @@ class CartScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       children: [
                         if (cart.isOrderFull) const _OrderLimitNotice(),
-                        for (final item in cart.items) _CartItemTile(item: item, cart: cart),
+                        for (final item in cart.items)
+                          _CartItemTile(
+                            item: item,
+                            cart: cart,
+                            available: partners.isBusinessAvailable(item.business.id),
+                          ),
                       ],
                     ),
                   ),
-                  _CartSummary(cart: cart, onContinue: () => _continueToPayment(context)),
+                  _CartSummary(
+                    cart: cart,
+                    // Si hay productos de un negocio suspendido, no se puede pagar.
+                    canContinue: cart.items.every((item) => partners.isBusinessAvailable(item.business.id)),
+                    onContinue: () => _continueToPayment(context),
+                  ),
                 ],
               ),
             ),
@@ -106,7 +118,10 @@ class _CartItemTile extends StatelessWidget {
   final CartItem item;
   final Cart cart;
 
-  const _CartItemTile({required this.item, required this.cart});
+  /// false si el negocio fue suspendido después de agregar el producto.
+  final bool available;
+
+  const _CartItemTile({required this.item, required this.cart, required this.available});
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +152,11 @@ class _CartItemTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
+                  if (!available)
+                    Text(
+                      'Negocio no disponible por ahora. Quita este producto para pagar.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                    ),
                   const SizedBox(height: 4),
                   Text(
                     'S/ ${product.price.toStringAsFixed(2)} c/u',
@@ -201,9 +221,10 @@ class _CartItemTile extends StatelessWidget {
 
 class _CartSummary extends StatelessWidget {
   final Cart cart;
+  final bool canContinue;
   final VoidCallback onContinue;
 
-  const _CartSummary({required this.cart, required this.onContinue});
+  const _CartSummary({required this.cart, required this.canContinue, required this.onContinue});
 
   @override
   Widget build(BuildContext context) {
@@ -228,9 +249,17 @@ class _CartSummary extends StatelessWidget {
                 value: cart.total,
                 style: theme.textTheme.titleLarge,
               ),
+              if (!canContinue) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Quita los productos de negocios no disponibles para continuar.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                ),
+              ],
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: onContinue,
+                onPressed: canContinue ? onContinue : null,
                 style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                 child: const Text('Continuar con el pago'),
               ),

@@ -1,8 +1,8 @@
 // lib/screens/categories_screen.dart
 
 import 'package:flutter/material.dart';
-import '../data/mock_data.dart';
 import '../widgets/business_card.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 
 /// Filtra los negocios por categoría.
@@ -25,7 +25,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final businesses = MockData.businesses
+    final approved = PartnerScope.of(context).approvedBusinesses;
+    // Categorías de los negocios aprobados, sin repetir.
+    final categories = approved.map((business) => business.category).toSet().toList();
+    final businesses = approved
         .where((business) => _selected == null || business.category == _selected)
         .toList();
 
@@ -47,7 +50,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     selected: _selected == null,
                     onSelected: (_) => setState(() => _selected = null),
                   ),
-                  for (final category in MockData.categories)
+                  for (final category in categories)
                     ChoiceChip(
                       label: Text(category),
                       avatar: Icon(_icons[category] ?? Icons.storefront),

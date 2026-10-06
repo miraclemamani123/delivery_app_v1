@@ -9,6 +9,7 @@ import '../models/product.dart';
 import '../widgets/app_image.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/cart_scope.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import 'cart_screen.dart';
 
@@ -130,6 +131,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _buildInfo(BuildContext context) {
     final theme = Theme.of(context);
     final product = widget.product;
+    final isAvailable = PartnerScope.of(context).isBusinessAvailable(widget.business.id);
     final total = product.price * _quantity;
 
     return Column(
@@ -189,8 +191,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
+        if (!isAvailable) ...[
+          Text(
+            'Este negocio no está disponible por ahora.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+          ),
+          const SizedBox(height: 8),
+        ],
         ElevatedButton.icon(
-          onPressed: _addToCart,
+          // Si el negocio fue suspendido mientras se veía, no se puede agregar.
+          onPressed: isAvailable ? _addToCart : null,
           style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
           icon: const Icon(Icons.add_shopping_cart),
           label: Text('Agregar · S/ ${total.toStringAsFixed(2)}'),

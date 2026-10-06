@@ -353,15 +353,7 @@ class MockData {
     ),
   ];
 
-  /// Categorías sin repetir, en el orden en que aparecen.
-  static List<String> get categories =>
-      businesses.map((business) => business.category).toSet().toList();
-
   static const List<String> favoriteBusinessIds = ['b1', 'b3'];
-
-  static List<Business> get favoriteBusinesses => businesses
-      .where((business) => favoriteBusinessIds.contains(business.id))
-      .toList();
 
   static const List<Order> orders = [
     Order(

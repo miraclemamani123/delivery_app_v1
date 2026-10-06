@@ -26,4 +26,7 @@ class Business {
     this.logoUrl,
     required this.products,
   });
+
+  /// "4.7", o "Nuevo" si todavía no tiene calificaciones.
+  String get ratingLabel => rating > 0 ? rating.toStringAsFixed(1) : 'Nuevo';
 }
