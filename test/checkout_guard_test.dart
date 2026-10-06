@@ -46,7 +46,7 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('Inicia sesión para continuar con tu pedido'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'demo@quillaexpress.pe');
+    await tester.enterText(find.byType(TextFormField).at(0), 'demo@quillaexpress.test');
     await tester.enterText(find.byType(TextFormField).at(1), 'demo123');
     await tapButton(tester, 'Ingresar');
 
@@ -89,7 +89,7 @@ void main() {
   testWidgets('con sesión iniciada, va directo al checkout', (tester) async {
     await openCartWithProducts(tester);
     SessionScope.read(tester.element(find.byType(Scaffold).last))
-        .login('demo@quillaexpress.pe', 'demo123');
+        .login('demo@quillaexpress.test', 'demo123');
 
     await tapButton(tester, 'Continuar con el pago');
 

@@ -12,19 +12,19 @@ void main() {
 
   test('login con el usuario de ejemplo', () {
     final session = Session();
-    expect(session.login('demo@quillaexpress.pe', 'demo123'), isNull);
+    expect(session.login('demo@quillaexpress.test', 'demo123'), isNull);
     expect(session.isLoggedIn, isTrue);
     expect(session.currentUser!.firstName, 'Usuario');
   });
 
   test('el correo no distingue mayúsculas ni espacios', () {
     final session = Session();
-    expect(session.login('  DEMO@quillaexpress.pe ', 'demo123'), isNull);
+    expect(session.login('  DEMO@quillaexpress.test ', 'demo123'), isNull);
   });
 
   test('login con contraseña incorrecta devuelve error', () {
     final session = Session();
-    expect(session.login('demo@quillaexpress.pe', 'otra'), isNotNull);
+    expect(session.login('demo@quillaexpress.test', 'otra'), isNotNull);
     expect(session.isLoggedIn, isFalse);
   });
 
@@ -70,7 +70,7 @@ void main() {
     });
 
     test('el pedido queda asociado al usuario con sesión', () {
-      final session = Session()..login('demo@quillaexpress.pe', 'demo123');
+      final session = Session()..login('demo@quillaexpress.test', 'demo123');
       session.addOrder(sampleOrder('QX-1043'));
       session.addOrder(sampleOrder('QX-1044'));
 
@@ -86,13 +86,13 @@ void main() {
 
       // Al volver a entrar, siguen ahí (en memoria).
       session.logout();
-      session.login('demo@quillaexpress.pe', 'demo123');
+      session.login('demo@quillaexpress.test', 'demo123');
       expect(session.currentUserOrders.length, 2);
     });
 
     test('sin sesión no se registra ningún pedido', () {
       final session = Session()..addOrder(sampleOrder('QX-1043'));
-      session.login('demo@quillaexpress.pe', 'demo123');
+      session.login('demo@quillaexpress.test', 'demo123');
       expect(session.currentUserOrders, isEmpty);
     });
   });

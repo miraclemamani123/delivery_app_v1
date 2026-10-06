@@ -178,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Cuenta de prueba: demo@quillaexpress.pe / demo123',
+                      'Cuenta de prueba: demo@quillaexpress.test / demo123',
                       textAlign: TextAlign.center,
                       style: textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),

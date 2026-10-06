@@ -15,7 +15,7 @@ class MockData {
   static const List<User> users = [
     User(
       name: 'Usuario Demo',
-      email: 'demo@quillaexpress.pe',
+      email: 'demo@quillaexpress.test',
       phone: '900000000',
       password: 'demo123',
     ),
@@ -308,5 +308,5 @@ class MockData {
   static const String yapeNumber = '900 000 000';
   static const String yapeHolder = 'QuillaExpress (demostración)';
   static const String supportPhone = '900 000 000 (ficticio)';
-  static const String supportEmail = 'soporte@quillaexpress.pe';
+  static const String supportEmail = 'soporte@quillaexpress.test';
 }
