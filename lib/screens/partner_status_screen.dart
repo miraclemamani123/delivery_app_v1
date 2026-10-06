@@ -151,7 +151,7 @@ class _ApplicationSummary extends StatelessWidget {
           children: [
             Text('Datos de tu solicitud', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            for (final entry in applicationDetails(application).entries)
+            for (final entry in application.details.entries)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Column(
@@ -170,29 +170,4 @@ class _ApplicationSummary extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Datos de una solicitud como pares "etiqueta: valor", para mostrarlos.
-Map<String, String> applicationDetails(PartnerApplication application) {
-  return switch (application) {
-    BusinessApplication(:final business, :final ruc) => {
-        'Negocio': business.name,
-        'Categoría': business.category,
-        'Dirección': business.address,
-        'Celular': application.phone,
-        'Descripción': business.description,
-        'RUC': ruc ?? 'No indicado',
-        'Correo del responsable': application.ownerEmail,
-        'Fecha de solicitud': application.date,
-      },
-    CourierApplication(:final name, :final vehicle, :final plate) => {
-        'Nombre': name,
-        'Celular': application.phone,
-        'Vehículo': vehicle.label,
-        'Placa': ?plate, // solo si tiene placa (Dart 3.8+)
-        'Correo': application.ownerEmail,
-        'Fecha de solicitud': application.date,
-      },
-    _ => {'Solicitud': application.id},
-  };
 }

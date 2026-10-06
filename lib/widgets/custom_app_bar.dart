@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../screens/login_screen.dart';
 import '../models/user.dart';
+import '../screens/admin_panel_screen.dart';
 import '../screens/orders_screen.dart';
 import '../screens/partner_status_screen.dart';
 import '../screens/register_screen.dart';
@@ -129,7 +130,7 @@ class _AuthButtons extends StatelessWidget {
   }
 }
 
-enum _UserAction { orders, myApplication, logout }
+enum _UserAction { orders, myApplication, adminPanel, logout }
 
 /// Menú del usuario con sesión: su nombre, las opciones de su rol
 /// y "Cerrar sesión".
@@ -142,6 +143,8 @@ class _UserMenu extends StatelessWidget {
     switch (action) {
       case _UserAction.orders:
         Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersScreen()));
+      case _UserAction.adminPanel:
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelScreen()));
       case _UserAction.myApplication:
         Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerStatusScreen()));
       case _UserAction.logout:
@@ -179,6 +182,15 @@ class _UserMenu extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.receipt_long_outlined),
               title: Text('Mis Pedidos'),
+            ),
+          ),
+        if (user.role == UserRole.superadmin)
+          const PopupMenuItem(
+            value: _UserAction.adminPanel,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.admin_panel_settings_outlined),
+              title: Text('Panel de administración'),
             ),
           ),
         if (user.role == UserRole.negocio || user.role == UserRole.repartidor)

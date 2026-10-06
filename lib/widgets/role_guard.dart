@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../models/user.dart';
+import '../screens/admin_panel_screen.dart';
 import '../screens/partner_status_screen.dart';
 import 'responsive_center.dart';
 import 'session_scope.dart';
@@ -56,12 +57,13 @@ class RoleGuard extends StatelessWidget {
 }
 
 /// Después de iniciar sesión o registrarse, abre la pantalla que corresponde
-/// al rol: negocio y repartidor ven el estado de su solicitud.
-/// El cliente se queda donde estaba.
+/// al rol: negocio y repartidor ven el estado de su solicitud, y el super
+/// admin su panel. El cliente se queda donde estaba.
 void openRoleHome(NavigatorState navigator, User user) {
   final Widget? screen = switch (user.role) {
     UserRole.negocio || UserRole.repartidor => const PartnerStatusScreen(),
-    UserRole.superadmin || UserRole.cliente => null,
+    UserRole.superadmin => const AdminPanelScreen(),
+    UserRole.cliente => null,
   };
   if (screen != null) {
     navigator.push(MaterialPageRoute(builder: (_) => screen));

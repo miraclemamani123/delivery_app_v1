@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../screens/about_screen.dart';
+import '../screens/admin_panel_screen.dart';
 import '../screens/categories_screen.dart';
 import '../screens/favorites_screen.dart';
 import '../screens/help_screen.dart';
@@ -48,6 +49,12 @@ class AppDrawer extends StatelessWidget {
               icon: Icons.login,
               label: 'Iniciar sesión',
               onTap: () => _openLogin(context),
+            ),
+          if (session.hasRole({UserRole.superadmin}))
+            _DrawerItem(
+              icon: Icons.admin_panel_settings_outlined,
+              label: 'Panel de administración',
+              onTap: () => _open(context, const AdminPanelScreen()),
             ),
           if (session.hasRole({UserRole.negocio, UserRole.repartidor}))
             _DrawerItem(

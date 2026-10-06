@@ -51,6 +51,9 @@ abstract class PartnerApplication {
   /// Nombre que se muestra en las listas (negocio o repartidor).
   String get displayName;
 
+  /// Datos de la solicitud como pares "etiqueta: valor", para mostrarlos.
+  Map<String, String> get details;
+
   PartnerApplication copyWith({ApplicationStatus? status, String? rejectionReason});
 }
 
@@ -73,6 +76,18 @@ class BusinessApplication extends PartnerApplication {
 
   @override
   String get displayName => business.name;
+
+  @override
+  Map<String, String> get details => {
+        'Negocio': business.name,
+        'Categoría': business.category,
+        'Dirección': business.address,
+        'Celular': phone,
+        'Descripción': business.description,
+        'RUC': ruc ?? 'No indicado',
+        'Correo del responsable': ownerEmail,
+        'Fecha de solicitud': date,
+      };
 
   @override
   BusinessApplication copyWith({ApplicationStatus? status, String? rejectionReason}) {
@@ -109,6 +124,16 @@ class CourierApplication extends PartnerApplication {
 
   @override
   String get displayName => name;
+
+  @override
+  Map<String, String> get details => {
+        'Nombre': name,
+        'Celular': phone,
+        'Vehículo': vehicle.label,
+        'Placa': ?plate, // solo si tiene placa (Dart 3.8+)
+        'Correo': ownerEmail,
+        'Fecha de solicitud': date,
+      };
 
   @override
   CourierApplication copyWith({ApplicationStatus? status, String? rejectionReason}) {
