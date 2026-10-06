@@ -2,11 +2,14 @@
 
 import 'package:flutter/material.dart';
 import '../screens/login_screen.dart';
+import '../screens/orders_screen.dart';
 import '../screens/register_screen.dart';
 import 'cart_icon_button.dart';
+import 'session_scope.dart';
 
-/// AppBar principal: "QuillaExpress" a la izquierda y los botones
-/// "Iniciar Sesión" / "Registrarse" a la derecha.
+/// AppBar principal: "QuillaExpress" a la izquierda y, a la derecha,
+/// los botones "Iniciar Sesión" / "Registrarse" (sin sesión) o el menú
+/// con el nombre del usuario (con sesión).
 ///
 /// Se adapta al ancho de pantalla:
 /// - [compactBreakpoint] o más: botones de tamaño normal.
@@ -33,7 +36,10 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authButtons = _AuthButtons(compact: _isCompact);
+    final session = SessionScope.of(context);
+    final authButtons = session.isLoggedIn
+        ? const _UserMenu()
+        : _AuthButtons(compact: _isCompact);
 
     return AppBar(
       title: const Text(
@@ -111,6 +117,85 @@ class _AuthButtons extends StatelessWidget {
           child: const Text('Registrarse'),
         ),
       ],
+    );
+  }
+}
+
+enum _UserAction { orders, logout }
+
+/// Menú del usuario con sesión: su nombre, "Mis Pedidos" y "Cerrar sesión".
+class _UserMenu extends StatelessWidget {
+  const _UserMenu();
+
+  static const double _maxNameWidth = 120;
+
+  void _onSelected(BuildContext context, _UserAction action) {
+    switch (action) {
+      case _UserAction.orders:
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersScreen()));
+      case _UserAction.logout:
+        SessionScope.read(context).logout();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cerraste sesión.')),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final user = SessionScope.of(context).currentUser!;
+    final color = theme.colorScheme.onPrimary;
+
+    return PopupMenuButton<_UserAction>(
+      tooltip: 'Mi cuenta',
+      onSelected: (action) => _onSelected(context, action),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          enabled: false,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(user.name),
+            subtitle: Text(user.email),
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: _UserAction.orders,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.receipt_long_outlined),
+            title: Text('Mis Pedidos'),
+          ),
+        ),
+        const PopupMenuItem(
+          value: _UserAction.logout,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.logout),
+            title: Text('Cerrar sesión'),
+          ),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.account_circle, color: color),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxNameWidth),
+              child: Text(
+                user.firstName,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(color: color),
+              ),
+            ),
+            Icon(Icons.arrow_drop_down, color: color),
+          ],
+        ),
+      ),
     );
   }
 }

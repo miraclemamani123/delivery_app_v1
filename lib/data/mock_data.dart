@@ -8,8 +8,19 @@
 import '../models/business.dart';
 import '../models/order.dart';
 import '../models/product.dart';
+import '../models/user.dart';
 
 class MockData {
+  /// Usuario de ejemplo para la demostración (sesión simulada).
+  static const List<User> users = [
+    User(
+      name: 'Usuario Demo',
+      email: 'demo@quillaexpress.pe',
+      phone: '900000000',
+      password: 'demo123',
+    ),
+  ];
+
   static const List<Business> businesses = [
     Business(
       id: 'b1',
@@ -289,6 +300,7 @@ class MockData {
     ),
   ];
 
-  static const String supportPhone = '984 000 000';
+  // Números claramente ficticios: no pertenecen a nadie.
+  static const String supportPhone = '900 000 000 (ficticio)';
   static const String supportEmail = 'soporte@quillaexpress.pe';
 }

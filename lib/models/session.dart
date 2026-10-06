@@ -1,0 +1,62 @@
+// lib/models/session.dart
+
+import 'package:flutter/foundation.dart';
+import '../data/mock_data.dart';
+import 'user.dart';
+
+/// Sesión simulada en memoria. Avisa a la interfaz con notifyListeners()
+/// cuando alguien inicia o cierra sesión (sin paquetes externos).
+class Session extends ChangeNotifier {
+  final List<User> _users = [...MockData.users];
+  User? _currentUser;
+
+  User? get currentUser => _currentUser;
+  bool get isLoggedIn => _currentUser != null;
+
+  /// Devuelve null si inició sesión, o un mensaje de error.
+  String? login(String email, String password) {
+    final user = _findByEmail(email);
+    if (user == null || user.password != password) {
+      return 'Correo o contraseña incorrectos';
+    }
+    _currentUser = user;
+    notifyListeners();
+    return null;
+  }
+
+  /// Crea la cuenta e inicia sesión. Devuelve null si todo salió bien,
+  /// o un mensaje de error.
+  String? register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+  }) {
+    if (_findByEmail(email) != null) {
+      return 'Ya existe una cuenta con ese correo';
+    }
+    final user = User(
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phone: phone,
+      password: password,
+    );
+    _users.add(user);
+    _currentUser = user;
+    notifyListeners();
+    return null;
+  }
+
+  void logout() {
+    _currentUser = null;
+    notifyListeners();
+  }
+
+  User? _findByEmail(String email) {
+    final normalized = email.trim().toLowerCase();
+    for (final user in _users) {
+      if (user.email == normalized) return user;
+    }
+    return null;
+  }
+}

@@ -3,11 +3,16 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/session_scope.dart';
 import 'login_screen.dart';
 
-/// Formulario de registro. Solo visual: no se guarda ninguna cuenta.
+/// Registro simulado: la cuenta vive solo en memoria y se inicia sesión
+/// automáticamente. Al terminar se cierra devolviendo `true`.
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  /// true si se abrió desde LoginScreen (entonces "Inicia sesión" solo vuelve atrás).
+  final bool openedFromLogin;
+
+  const RegisterScreen({super.key, this.openedFromLogin = false});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -21,6 +26,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _obscurePassword = true;
+  String? _registerError;
 
   @override
   void dispose() {
@@ -58,11 +64,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    final name = _nameController.text.trim();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Cuenta creada (simulado). ¡Bienvenido(a), $name!')),
+    final session = SessionScope.read(context);
+    final error = session.register(
+      name: _nameController.text,
+      email: _emailController.text,
+      phone: _phoneController.text.replaceAll(' ', ''),
+      password: _passwordController.text,
     );
-    Navigator.pop(context);
+    if (error != null) {
+      setState(() => _registerError = error);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Cuenta creada. ¡Bienvenido(a), ${session.currentUser!.firstName}!')),
+    );
+    Navigator.pop(context, true);
   }
 
   @override
@@ -157,6 +174,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       validator: _validateConfirm,
                     ),
+                    if (_registerError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _registerError!,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     ElevatedButton(
                       onPressed: _submit,
@@ -167,10 +192,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 8),
                     TextButton(
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      ),
+                      onPressed: () => widget.openedFromLogin
+                          ? Navigator.pop(context)
+                          : Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            ),
                       child: const Text('¿Ya tienes cuenta? Inicia sesión'),
                     ),
                   ],

@@ -3,9 +3,13 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/session_scope.dart';
 import 'register_screen.dart';
 
-/// Formulario de inicio de sesión. Solo visual: no hay autenticación real.
+/// Inicio de sesión simulado (usuarios en memoria, sin backend).
+///
+/// Al iniciar sesión se cierra devolviendo `true`, para que quien la abrió
+/// sepa que ya hay sesión (por ejemplo, el carrito para ir al pago).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -35,6 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  String? _loginError;
 
   @override
   void dispose() {
@@ -46,10 +51,26 @@ class _LoginScreenState extends State<LoginScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
+    final session = SessionScope.read(context);
+    final error = session.login(_emailController.text, _passwordController.text);
+    if (error != null) {
+      setState(() => _loginError = error);
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('¡Bienvenido(a)! Ingreso simulado, sin conexión real.')),
+      SnackBar(content: Text('¡Hola, ${session.currentUser!.firstName}!')),
     );
-    Navigator.pop(context);
+    Navigator.pop(context, true);
+  }
+
+  Future<void> _openRegister() async {
+    final registered = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const RegisterScreen(openedFromLogin: true)),
+    );
+    // Si se registró, ya tiene sesión: se cierra el login con éxito.
+    if (registered == true && mounted) Navigator.pop(context, true);
   }
 
   @override
@@ -114,6 +135,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       validator: LoginScreen.validatePassword,
                     ),
+                    if (_loginError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _loginError!,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     ElevatedButton(
                       onPressed: _submit,
@@ -124,11 +153,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     TextButton(
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                      ),
+                      onPressed: _openRegister,
                       child: const Text('¿No tienes cuenta? Regístrate'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Cuenta de prueba: demo@quillaexpress.pe / demo123',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),

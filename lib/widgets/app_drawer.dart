@@ -6,7 +6,9 @@ import '../screens/about_screen.dart';
 import '../screens/categories_screen.dart';
 import '../screens/favorites_screen.dart';
 import '../screens/help_screen.dart';
+import '../screens/login_screen.dart';
 import '../screens/orders_screen.dart';
+import 'session_scope.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
@@ -20,11 +22,19 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
           const _DrawerHeaderWidget(),
+          if (!session.isLoggedIn)
+            _DrawerItem(
+              icon: Icons.login,
+              label: 'Iniciar sesión',
+              onTap: () => _open(context, const LoginScreen()),
+            ),
           _DrawerItem(
             icon: Icons.home_outlined,
             label: 'Inicio',
@@ -56,31 +66,85 @@ class AppDrawer extends StatelessWidget {
             label: 'Acerca de QuillaExpress',
             onTap: () => _open(context, const AboutScreen()),
           ),
+          if (session.isLoggedIn) ...[
+            const Divider(),
+            _DrawerItem(
+              icon: Icons.logout,
+              label: 'Cerrar sesión',
+              onTap: () {
+                Navigator.pop(context);
+                session.logout();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Cerraste sesión.')),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
+/// Encabezado del drawer: muestra al usuario con sesión, o "Invitado".
 class _DrawerHeaderWidget extends StatelessWidget {
   const _DrawerHeaderWidget();
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final user = SessionScope.of(context).currentUser;
+
     return DrawerHeader(
       decoration: const BoxDecoration(color: AppColors.primary),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          const Icon(Icons.delivery_dining, color: AppColors.textLight, size: 40),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              'QuillaExpress',
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: AppColors.textLight,
-                  ),
-            ),
+          Row(
+            children: [
+              const Icon(Icons.delivery_dining, color: AppColors.textLight, size: 32),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'QuillaExpress',
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(color: AppColors.textLight),
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: AppColors.textLight,
+                foregroundColor: AppColors.primary,
+                child: user == null
+                    ? const Icon(Icons.person_outline)
+                    : Text(user.firstName.substring(0, 1).toUpperCase()),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user?.name ?? 'Invitado',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleLarge?.copyWith(color: AppColors.textLight),
+                    ),
+                    Text(
+                      user?.email ?? 'Inicia sesión para hacer pedidos',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(color: AppColors.textLight),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
