@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import '../data/mock_data.dart';
+import 'order.dart';
 import 'user.dart';
 
 /// Sesión simulada en memoria. Avisa a la interfaz con notifyListeners()
@@ -10,6 +11,7 @@ class Session extends ChangeNotifier {
   final List<User> _users = [...MockData.users];
   User? _currentUser;
   int _nextOrderNumber = 1043; // los pedidos de ejemplo llegan hasta QX-1042
+  final Map<String, List<Order>> _ordersByEmail = {};
 
   User? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
@@ -46,6 +48,21 @@ class Session extends ChangeNotifier {
     _currentUser = user;
     notifyListeners();
     return null;
+  }
+
+  /// Pedidos confirmados por el usuario con sesión (el más reciente primero).
+  List<Order> get currentUserOrders {
+    final user = _currentUser;
+    if (user == null) return const [];
+    return List.unmodifiable(_ordersByEmail[user.email] ?? const <Order>[]);
+  }
+
+  /// Guarda un pedido confirmado a nombre del usuario con sesión.
+  void addOrder(Order order) {
+    final user = _currentUser;
+    if (user == null) return;
+    _ordersByEmail.putIfAbsent(user.email, () => []).insert(0, order);
+    notifyListeners();
   }
 
   /// Número correlativo para cada pedido nuevo (QX-1043, QX-1044...).

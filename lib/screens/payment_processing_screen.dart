@@ -3,10 +3,13 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/order.dart';
+import '../widgets/cart_scope.dart';
+import '../widgets/session_scope.dart';
 import 'order_success_screen.dart';
 
-/// "Procesando pago..." con un retardo simulado. Luego pasa a la pantalla
-/// de éxito. No se puede volver atrás mientras procesa.
+/// "Procesando pago..." con un retardo simulado. Luego registra el pedido
+/// en "Mis Pedidos", vacía el carrito y pasa a la pantalla de éxito.
+/// No se puede volver atrás mientras procesa.
 class PaymentProcessingScreen extends StatefulWidget {
   /// Duración simulada del pago.
   static const Duration processingTime = Duration(seconds: 2);
@@ -29,6 +32,9 @@ class _PaymentProcessingScreenState extends State<PaymentProcessingScreen> {
   Future<void> _process() async {
     await Future<void>.delayed(PaymentProcessingScreen.processingTime);
     if (!mounted) return;
+
+    SessionScope.read(context).addOrder(widget.order);
+    CartScope.read(context).clear();
 
     Navigator.pushReplacement(
       context,

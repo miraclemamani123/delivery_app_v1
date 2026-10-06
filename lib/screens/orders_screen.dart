@@ -5,23 +5,33 @@ import '../core/theme/app_theme.dart';
 import '../data/mock_data.dart';
 import '../models/order.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/session_scope.dart';
 
-/// Historial de pedidos de ejemplo.
+/// Pedidos del usuario con sesión (los confirmados en el checkout)
+/// y, debajo, los pedidos de ejemplo.
 class OrdersScreen extends StatelessWidget {
   const OrdersScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const orders = MockData.orders;
+    final session = SessionScope.of(context);
+    final userOrders = session.currentUserOrders;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mis Pedidos')),
       body: ResponsiveCenter(
         maxWidth: 720,
-        child: ListView.builder(
+        child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: orders.length,
-          itemBuilder: (context, index) => _OrderCard(order: orders[index]),
+          children: [
+            if (userOrders.isNotEmpty) ...[
+              const _SectionTitle('Tus pedidos'),
+              for (final order in userOrders) _OrderCard(order: order),
+            ] else if (!session.isLoggedIn)
+              const _SectionNote('Inicia sesión para ver los pedidos que hagas.'),
+            const _SectionTitle('Pedidos de ejemplo'),
+            for (final order in MockData.orders) _OrderCard(order: order),
+          ],
         ),
       ),
     );
@@ -62,6 +72,19 @@ class _OrderCard extends StatelessWidget {
             ),
             const Divider(height: 20),
             for (final item in order.items) Text(item, style: theme.textTheme.bodyMedium),
+            if (order.paymentMethod != null || order.estimatedTime != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  if (order.paymentMethod != null)
+                    _Detail(icon: Icons.payments_outlined, text: order.paymentMethod!.label),
+                  if (order.estimatedTime != null)
+                    _Detail(icon: Icons.schedule, text: order.estimatedTime!),
+                ],
+              ),
+            ],
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
@@ -105,6 +128,61 @@ class _StatusLabel extends StatelessWidget {
         status.label,
         style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.bold),
       ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String text;
+
+  const _SectionTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+}
+
+class _SectionNote extends StatelessWidget {
+  final String text;
+
+  const _SectionNote(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+class _Detail extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _Detail({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: AppColors.primary),
+        const SizedBox(width: 4),
+        Flexible(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
+      ],
     );
   }
 }
