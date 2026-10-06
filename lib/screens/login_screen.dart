@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
+import '../data/mock_data.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/session_scope.dart';
 import 'register_screen.dart';
@@ -14,7 +15,11 @@ class LoginScreen extends StatefulWidget {
   /// Aviso opcional arriba del formulario (por ejemplo, desde el carrito).
   final String? message;
 
-  const LoginScreen({super.key, this.message});
+  /// true para que "Regístrate" solo permita cuentas de cliente
+  /// (por ejemplo, cuando se llega desde el carrito para pagar).
+  final bool clientOnlyRegistration;
+
+  const LoginScreen({super.key, this.message, this.clientOnlyRegistration = false});
 
   // Validaciones compartidas con RegisterScreen.
   static String? validateEmail(String? value) {
@@ -70,7 +75,12 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _openRegister() async {
     final registered = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => const RegisterScreen(openedFromLogin: true)),
+      MaterialPageRoute(
+        builder: (_) => RegisterScreen(
+          openedFromLogin: true,
+          clientOnly: widget.clientOnlyRegistration,
+        ),
+      ),
     );
     // Si se registró, ya tiene sesión: se cierra el login con éxito.
     if (registered == true && mounted) Navigator.pop(context, true);
@@ -177,10 +187,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: const Text('¿No tienes cuenta? Regístrate'),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'Cuenta de prueba: demo@quillaexpress.test / demo123',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    _DemoAccounts(
+                      onSelected: (email, password) => setState(() {
+                        _emailController.text = email;
+                        _passwordController.text = password;
+                        _loginError = null;
+                      }),
                     ),
                   ],
                 ),
@@ -189,6 +201,38 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Cuentas de prueba para la demo (datos ficticios de mock_data.dart).
+/// Al tocar una, se completan el correo y la contraseña.
+class _DemoAccounts extends StatelessWidget {
+  final void Function(String email, String password) onSelected;
+
+  const _DemoAccounts({required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.science_outlined, color: AppColors.primary),
+      title: Text('Cuentas de prueba', style: theme.textTheme.titleSmall),
+      subtitle: Text('Datos ficticios para la demo', style: theme.textTheme.bodySmall),
+      children: [
+        for (final user in MockData.users)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(user.email),
+            subtitle: Text('${user.role.label} · clave: ${user.password}'),
+            trailing: const Icon(Icons.login, size: 18),
+            onTap: () => onSelected(user.email, user.password),
+          ),
+      ],
     );
   }
 }

@@ -136,7 +136,7 @@ class _DrawerHeaderWidget extends StatelessWidget {
                       style: textTheme.titleLarge?.copyWith(color: AppColors.textLight),
                     ),
                     Text(
-                      user?.email ?? 'Inicia sesión para hacer pedidos',
+                      user == null ? 'Inicia sesión para hacer pedidos' : '${user.role.label} · ${user.email}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(color: AppColors.textLight),

@@ -156,7 +156,8 @@ class _UserMenu extends StatelessWidget {
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(user.name),
-            subtitle: Text(user.email),
+            subtitle: Text('${user.email}\n${user.role.label}'),
+            isThreeLine: true,
           ),
         ),
         const PopupMenuDivider(),

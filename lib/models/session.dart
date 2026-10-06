@@ -16,6 +16,9 @@ class Session extends ChangeNotifier {
   User? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
 
+  /// true si hay sesión y su rol está en [roles].
+  bool hasRole(Set<UserRole> roles) => roles.contains(_currentUser?.role);
+
   /// Devuelve null si inició sesión, o un mensaje de error.
   String? login(String email, String password) {
     final user = _findByEmail(email);
@@ -28,13 +31,17 @@ class Session extends ChangeNotifier {
   }
 
   /// Crea la cuenta e inicia sesión. Devuelve null si todo salió bien,
-  /// o un mensaje de error.
+  /// o un mensaje de error. El super admin nunca se crea desde aquí.
   String? register({
     required String name,
     required String email,
     required String phone,
     required String password,
+    UserRole role = UserRole.cliente,
   }) {
+    if (role == UserRole.superadmin) {
+      return 'No se puede crear una cuenta de administrador';
+    }
     if (_findByEmail(email) != null) {
       return 'Ya existe una cuenta con ese correo';
     }
@@ -43,6 +50,7 @@ class Session extends ChangeNotifier {
       email: email.trim().toLowerCase(),
       phone: phone,
       password: password,
+      role: role,
     );
     _users.add(user);
     _currentUser = user;

@@ -11,7 +11,8 @@ import '../models/product.dart';
 import '../models/user.dart';
 
 class MockData {
-  /// Usuario de ejemplo para la demostración (sesión simulada).
+  /// Cuentas de ejemplo para la demostración (sesión simulada).
+  /// Correos con dominio .test y claves ficticias: se muestran en el login.
   static const List<User> users = [
     User(
       name: 'Usuario Demo',
@@ -19,6 +20,25 @@ class MockData {
       phone: '900000000',
       password: 'demo123',
     ),
+    // El super admin es fijo: nunca se crea desde el registro.
+    User(
+      name: 'Admin QuillaExpress',
+      email: 'admin@quillaexpress.test',
+      phone: '900000009',
+      password: 'admin123',
+      role: UserRole.superadmin,
+    ),
+  ];
+
+  /// Categorías que puede elegir un negocio al registrarse.
+  static const List<String> businessCategories = [
+    'Restaurante',
+    'Panadería',
+    'Frutas y Verduras',
+    'Farmacia',
+    'Juguería',
+    'Bodega',
+    'Otro',
   ];
 
   static const List<Business> businesses = [

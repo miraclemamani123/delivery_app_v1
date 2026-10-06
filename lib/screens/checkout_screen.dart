@@ -9,6 +9,7 @@ import '../models/cart.dart';
 import '../models/order.dart';
 import '../widgets/cart_scope.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/selectable_option_tile.dart';
 import '../widgets/session_scope.dart';
 import 'payment_processing_screen.dart';
 import 'yape_payment_screen.dart';
@@ -195,21 +196,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       title: 'Método de pago',
       icon: Icons.payments_outlined,
       children: [
-        _PaymentOption(
+        SelectableOptionTile(
           icon: Icons.payments_outlined,
           title: PaymentMethod.efectivo.label,
           subtitle: 'Pagas al repartidor al recibir',
           selected: _method == PaymentMethod.efectivo,
           onTap: () => setState(() => _method = PaymentMethod.efectivo),
         ),
-        _PaymentOption(
+        SelectableOptionTile(
           icon: Icons.qr_code_2,
           title: PaymentMethod.yapePlin.label,
           subtitle: 'Pago simulado con número ficticio',
           selected: _method == PaymentMethod.yapePlin,
           onTap: () => setState(() => _method = PaymentMethod.yapePlin),
         ),
-        _PaymentOption(
+        SelectableOptionTile(
           icon: Icons.credit_card,
           title: PaymentMethod.tarjeta.label,
           subtitle: 'Formulario de demostración',
@@ -445,50 +446,6 @@ class _AddressSection extends StatelessWidget {
           validator: PaymentValidators.validatePhone,
         ),
       ],
-    );
-  }
-}
-
-/// Opción de pago seleccionable (como un radio, pero con más información).
-class _PaymentOption extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _PaymentOption({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        selected: selected,
-        onTap: onTap,
-        leading: Icon(icon, color: AppColors.primary),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: Icon(
-          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-          color: selected ? AppColors.primary : colorScheme.onSurfaceVariant,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: selected ? AppColors.primary : colorScheme.outlineVariant,
-            width: selected ? 2 : 1,
-          ),
-        ),
-      ),
     );
   }
 }

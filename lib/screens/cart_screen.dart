@@ -24,7 +24,10 @@ class CartScreen extends StatelessWidget {
       final loggedIn = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-          builder: (_) => const LoginScreen(message: 'Inicia sesión para continuar con tu pedido'),
+          builder: (_) => const LoginScreen(
+            message: 'Inicia sesión para continuar con tu pedido',
+            clientOnlyRegistration: true,
+          ),
         ),
       );
       if (loggedIn != true || !context.mounted) return;

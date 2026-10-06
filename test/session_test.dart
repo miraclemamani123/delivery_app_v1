@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app_delivey/models/order.dart';
 import 'package:app_delivey/models/session.dart';
+import 'package:app_delivey/models/user.dart';
 
 void main() {
   test('empieza sin sesión', () {
@@ -94,6 +95,45 @@ void main() {
       final session = Session()..addOrder(sampleOrder('QX-1043'));
       session.login('demo@quillaexpress.test', 'demo123');
       expect(session.currentUserOrders, isEmpty);
+    });
+  });
+
+  group('roles', () {
+    test('el registro crea clientes por defecto', () {
+      final session = Session()
+        ..register(name: 'Ana Quispe', email: 'ana@correo.test', phone: '900000001', password: 'secreto1');
+      expect(session.currentUser!.role, UserRole.cliente);
+    });
+
+    test('se puede registrar un negocio o un repartidor', () {
+      final session = Session();
+      session.register(
+        name: 'Rosa Huamán',
+        email: 'rosa@correo.test',
+        phone: '900000002',
+        password: 'secreto1',
+        role: UserRole.negocio,
+      );
+      expect(session.hasRole({UserRole.negocio}), isTrue);
+      expect(session.hasRole({UserRole.superadmin}), isFalse);
+    });
+
+    test('el super admin nunca se crea desde el registro', () {
+      final session = Session();
+      final error = session.register(
+        name: 'Intruso',
+        email: 'intruso@correo.test',
+        phone: '900000003',
+        password: 'secreto1',
+        role: UserRole.superadmin,
+      );
+      expect(error, isNotNull);
+      expect(session.isLoggedIn, isFalse);
+    });
+
+    test('la cuenta de super admin de ejemplo inicia sesión con su rol', () {
+      final session = Session()..login('admin@quillaexpress.test', 'admin123');
+      expect(session.currentUser!.role, UserRole.superadmin);
     });
   });
 }
