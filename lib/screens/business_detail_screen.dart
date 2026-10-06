@@ -7,6 +7,7 @@ import '../widgets/app_image.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/product_item.dart';
 import '../widgets/responsive_center.dart';
+import 'product_detail_screen.dart';
 
 /// Detalle de un negocio: encabezado con sus datos y todos sus productos.
 class BusinessDetailScreen extends StatelessWidget {
@@ -165,7 +166,16 @@ class _ProductsGrid extends StatelessWidget {
           runSpacing: 16,
           children: [
             for (final product in business.products)
-              ProductItem(product: product, width: tileWidth),
+              ProductItem(
+                product: product,
+                width: tileWidth,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ProductDetailScreen(product: product, business: business),
+                  ),
+                ),
+              ),
           ],
         );
       },

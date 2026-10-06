@@ -2,73 +2,113 @@
 
 import 'package:flutter/material.dart';
 import '../models/business.dart';
+import '../screens/business_detail_screen.dart';
+import '../screens/product_detail_screen.dart';
+import '../core/theme/app_theme.dart';
 import 'app_image.dart';
 import 'product_item.dart';
 
 class BusinessCard extends StatelessWidget {
+  /// Productos principales que se muestran en la tarjeta.
+  static const int maxVisibleProducts = 3;
+
   final Business business;
 
   const BusinessCard({super.key, required this.business});
 
+  void _openBusiness(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => BusinessDetailScreen(business: business)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final mainProducts = business.products.take(maxVisibleProducts).toList();
+    final hiddenCount = business.products.length - mainProducts.length;
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Encabezado del negocio
-            Row(
-              children: [
-                AppImage(
-                  path: business.logoUrl,
-                  width: 48,
-                  height: 48,
-                  fallbackIcon: Icons.storefront,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        business.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        business.category,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            // Productos renderizados de golpe (scroll horizontal).
-            // La altura se ajusta al contenido: no hay overflow con texto grande.
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openBusiness(context),
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Encabezado del negocio
+              Row(
                 children: [
-                  for (final product in business.products) ...[
-                    ProductItem(product: product),
-                    const SizedBox(width: 10),
-                  ],
+                  AppImage(
+                    path: business.logoUrl,
+                    width: 48,
+                    height: 48,
+                    fallbackIcon: Icons.storefront,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          business.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          '${business.category} · ${business.deliveryTime}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.star, size: 18, color: AppColors.secondary),
+                  const SizedBox(width: 2),
+                  Text(business.rating.toStringAsFixed(1), style: theme.textTheme.labelLarge),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              // Productos principales renderizados de golpe (scroll horizontal).
+              // La altura se ajusta al contenido: no hay overflow con texto grande.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final product in mainProducts) ...[
+                      ProductItem(
+                        product: product,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ProductDetailScreen(product: product, business: business),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                  ],
+                ),
+              ),
+              if (hiddenCount > 0)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => _openBusiness(context),
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.chevron_right),
+                    label: Text('Ver todos (${business.products.length})'),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

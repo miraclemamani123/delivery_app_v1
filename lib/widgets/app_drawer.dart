@@ -2,9 +2,21 @@
 
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
+import '../screens/about_screen.dart';
+import '../screens/categories_screen.dart';
+import '../screens/favorites_screen.dart';
+import '../screens/help_screen.dart';
+import '../screens/orders_screen.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
+
+  /// Cierra el drawer y abre la pantalla indicada.
+  void _open(BuildContext context, Widget screen) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(builder: (_) => screen));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,38 +33,28 @@ class AppDrawer extends StatelessWidget {
           _DrawerItem(
             icon: Icons.receipt_long_outlined,
             label: 'Mis Pedidos',
-            onTap: () {
-              // TODO: navegar a pantalla de Mis Pedidos
-            },
+            onTap: () => _open(context, const OrdersScreen()),
           ),
           _DrawerItem(
             icon: Icons.favorite_border,
             label: 'Favoritos',
-            onTap: () {
-              // TODO: navegar a pantalla de Favoritos
-            },
+            onTap: () => _open(context, const FavoritesScreen()),
           ),
           _DrawerItem(
             icon: Icons.category_outlined,
             label: 'Categorías',
-            onTap: () {
-              // TODO: navegar a pantalla de Categorías
-            },
+            onTap: () => _open(context, const CategoriesScreen()),
           ),
           const Divider(),
           _DrawerItem(
             icon: Icons.help_outline,
             label: 'Ayuda y Soporte',
-            onTap: () {
-              // TODO: navegar a pantalla de Ayuda
-            },
+            onTap: () => _open(context, const HelpScreen()),
           ),
           _DrawerItem(
             icon: Icons.info_outline,
             label: 'Acerca de QuillaExpress',
-            onTap: () {
-              // TODO: navegar a pantalla Acerca de
-            },
+            onTap: () => _open(context, const AboutScreen()),
           ),
         ],
       ),
@@ -67,16 +69,17 @@ class _DrawerHeaderWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return DrawerHeader(
       decoration: const BoxDecoration(color: AppColors.primary),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.delivery_dining, color: AppColors.textLight, size: 40),
-          SizedBox(width: 12),
-          Text(
-            'QuillaExpress',
-            style: TextStyle(
-              color: AppColors.textLight,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+          const Icon(Icons.delivery_dining, color: AppColors.textLight, size: 40),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              'QuillaExpress',
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: AppColors.textLight,
+                  ),
             ),
           ),
         ],

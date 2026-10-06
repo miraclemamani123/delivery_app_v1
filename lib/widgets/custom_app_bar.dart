@@ -1,6 +1,9 @@
 // lib/widgets/custom_app_bar.dart
 
 import 'package:flutter/material.dart';
+import '../screens/login_screen.dart';
+import '../screens/register_screen.dart';
+import 'cart_icon_button.dart';
 
 /// AppBar principal: "QuillaExpress" a la izquierda y los botones
 /// "Iniciar Sesión" / "Registrarse" a la derecha.
@@ -10,6 +13,9 @@ import 'package:flutter/material.dart';
 /// - Menos de [compactBreakpoint]: botones compactos en la misma fila.
 /// - Menos de [twoRowsBreakpoint]: los botones bajan a una segunda fila
 ///   para que el título no se corte.
+///
+/// Si el usuario agrandó la letra del sistema ([textScale] > 1), se usa un
+/// ancho "efectivo" menor, así los botones bajan antes a la segunda fila.
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   static const double compactBreakpoint = 600;
   // Medido con Roboto: título + botones compactos + carrito necesitan ~460 px.
@@ -17,11 +23,13 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   static const double _bottomRowHeight = 44;
 
   final double screenWidth;
+  final double textScale;
 
-  const CustomAppBar({super.key, required this.screenWidth});
+  const CustomAppBar({super.key, required this.screenWidth, this.textScale = 1});
 
-  bool get _isCompact => screenWidth < compactBreakpoint;
-  bool get _useTwoRows => screenWidth < twoRowsBreakpoint;
+  double get _effectiveWidth => screenWidth / textScale;
+  bool get _isCompact => _effectiveWidth < compactBreakpoint;
+  bool get _useTwoRows => _effectiveWidth < twoRowsBreakpoint;
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +42,20 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         if (!_useTwoRows) authButtons,
-        const SizedBox(width: 8),
+        const CartIconButton(),
+        const SizedBox(width: 4),
       ],
       bottom: _useTwoRows
           ? PreferredSize(
               preferredSize: const Size.fromHeight(_bottomRowHeight),
               child: Padding(
                 padding: const EdgeInsets.only(right: 8, bottom: 8),
-                child: Align(alignment: Alignment.centerRight, child: authButtons),
+                // scaleDown: si aun así no entran, se achican en vez de desbordarse.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: authButtons,
+                ),
               ),
             )
           : null,
@@ -70,9 +84,10 @@ class _AuthButtons extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         TextButton(
-          onPressed: () {
-            // TODO: navegar a pantalla de Login
-          },
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+          ),
           // El TextButton del tema es verde: sobre el AppBar verde se usa onPrimary.
           style: TextButton.styleFrom(
             foregroundColor: theme.colorScheme.onPrimary,
@@ -84,9 +99,10 @@ class _AuthButtons extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         ElevatedButton(
-          onPressed: () {
-            // TODO: navegar a pantalla de Registro
-          },
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const RegisterScreen()),
+          ),
           style: ElevatedButton.styleFrom(
             textStyle: textStyle,
             padding: padding,

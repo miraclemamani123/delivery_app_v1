@@ -143,45 +143,48 @@ class _CartItemTile extends StatelessWidget {
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 4),
-                  Row(
+                  // Wrap: si no hay espacio, el subtotal baja a otra línea.
+                  Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      IconButton.outlined(
-                        tooltip: 'Quitar uno',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => cart.decrement(product.id),
-                        icon: const Icon(Icons.remove, size: 18),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton.outlined(
+                            tooltip: 'Quitar uno',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => cart.decrement(product.id),
+                            icon: const Icon(Icons.remove, size: 18),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Text('${item.quantity}', style: theme.textTheme.titleMedium),
+                          ),
+                          IconButton.outlined(
+                            tooltip: 'Agregar uno',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => cart.increment(product.id),
+                            icon: const Icon(Icons.add, size: 18),
+                          ),
+                        ],
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('${item.quantity}', style: theme.textTheme.titleMedium),
-                      ),
-                      IconButton.outlined(
-                        tooltip: 'Agregar uno',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => cart.increment(product.id),
-                        icon: const Icon(Icons.add, size: 18),
+                      Text(
+                        'S/ ${item.subtotal.toStringAsFixed(2)}',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: AppColors.secondary,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: 'Eliminar',
-                  onPressed: () => cart.remove(product.id),
-                  icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-                ),
-                Text(
-                  'S/ ${item.subtotal.toStringAsFixed(2)}',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppColors.secondary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+            IconButton(
+              tooltip: 'Eliminar',
+              onPressed: () => cart.remove(product.id),
+              icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
             ),
           ],
         ),
@@ -246,8 +249,7 @@ class _SummaryRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Text(label, style: textStyle),
-          const Spacer(),
+          Expanded(child: Text(label, style: textStyle)),
           Text('S/ ${value.toStringAsFixed(2)}', style: textStyle),
         ],
       ),

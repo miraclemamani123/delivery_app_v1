@@ -5,6 +5,7 @@ import '../data/mock_data.dart';
 import '../widgets/custom_app_bar.dart';
 import '../widgets/business_card.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/responsive_center.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -14,14 +15,19 @@ class HomeScreen extends StatelessWidget {
     final businesses = MockData.businesses;
 
     return Scaffold(
-      appBar: CustomAppBar(screenWidth: MediaQuery.sizeOf(context).width),
+      appBar: CustomAppBar(
+        screenWidth: MediaQuery.sizeOf(context).width,
+        textScale: MediaQuery.textScalerOf(context).scale(1),
+      ),
       drawer: const AppDrawer(),
-      body: ListView.builder(
-        padding: const EdgeInsets.only(top: 8, bottom: 16),
-        itemCount: businesses.length,
-        itemBuilder: (context, index) {
-          return BusinessCard(business: businesses[index]);
-        },
+      body: ResponsiveCenter(
+        child: ListView.builder(
+          padding: const EdgeInsets.only(top: 8, bottom: 16),
+          itemCount: businesses.length,
+          itemBuilder: (context, index) {
+            return BusinessCard(business: businesses[index]);
+          },
+        ),
       ),
     );
   }

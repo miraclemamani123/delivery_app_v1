@@ -14,10 +14,14 @@ class CartIconButton extends StatelessWidget {
 
     return IconButton(
       tooltip: 'Carrito',
-      onPressed: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const CartScreen()),
-      ),
+      onPressed: () {
+        // Cierra el aviso "Agregado al carrito" para que no tape el botón de confirmar.
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CartScreen()),
+        );
+      },
       icon: Badge(
         isLabelVisible: count > 0,
         label: Text('$count'),
