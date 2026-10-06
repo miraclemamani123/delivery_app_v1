@@ -4,30 +4,34 @@ import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../core/theme/app_theme.dart';
 
-
 class ProductItem extends StatelessWidget {
   final Product product;
+  final double width;
 
-  const ProductItem({super.key, required this.product});
+  const ProductItem({super.key, required this.product, this.width = 100});
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final imageHeight = width * 0.8;
+
     return SizedBox(
-      width: 100,
+      width: width,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Image.asset(
               product.imageUrl,
-              width: 100,
-              height: 80,
+              width: width,
+              height: imageHeight,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
                 return Container(
-                  width: 100,
-                  height: 80,
+                  width: width,
+                  height: imageHeight,
                   color: AppColors.primary.withValues(alpha: 0.1),
                   child: const Icon(Icons.fastfood, color: AppColors.primary),
                 );
@@ -39,12 +43,11 @@ class ProductItem extends StatelessWidget {
             product.name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
           ),
           Text(
             'S/ ${product.price.toStringAsFixed(2)}',
-            style: const TextStyle(
-              fontSize: 12,
+            style: textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: AppColors.secondary,
             ),

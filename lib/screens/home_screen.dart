@@ -14,7 +14,7 @@ class HomeScreen extends StatelessWidget {
     final businesses = MockData.businesses;
 
     return Scaffold(
-      appBar: const CustomAppBar(),
+      appBar: CustomAppBar(screenWidth: MediaQuery.sizeOf(context).width),
       drawer: const AppDrawer(),
       body: ListView.builder(
         padding: const EdgeInsets.only(top: 8, bottom: 16),

@@ -12,12 +12,9 @@ class BusinessCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(
@@ -37,7 +34,7 @@ class BusinessCard extends StatelessWidget {
                       return Container(
                         width: 48,
                         height: 48,
-                        color: AppColors.primary.withOpacity(0.1),
+                        color: AppColors.primary.withValues(alpha: 0.1),
                         child: const Icon(Icons.storefront, color: AppColors.primary),
                       );
                     },
@@ -50,16 +47,16 @@ class BusinessCard extends StatelessWidget {
                     children: [
                       Text(
                         business.name,
-                        style: const TextStyle(
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
                         ),
                       ),
                       Text(
                         business.category,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -68,16 +65,18 @@ class BusinessCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // Productos renderizados de golpe (scroll horizontal)
-            SizedBox(
-              height: 145,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: business.products.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 10),
-                itemBuilder: (context, index) {
-                  return ProductItem(product: business.products[index]);
-                },
+            // Productos renderizados de golpe (scroll horizontal).
+            // La altura se ajusta al contenido: no hay overflow con texto grande.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final product in business.products) ...[
+                    ProductItem(product: product),
+                    const SizedBox(width: 10),
+                  ],
+                ],
               ),
             ),
           ],
