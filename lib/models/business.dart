@@ -6,6 +6,11 @@ class Business {
   final String id;
   final String name;
   final String category;
+  final String description;
+  final String address;
+  final String deliveryTime; // ej. "25-35 min"
+  final double rating; // de 1.0 a 5.0
+  final double deliveryFee; // costo de envío en S/
   final String logoUrl;
   final List<Product> products;
 
@@ -13,6 +18,11 @@ class Business {
     required this.id,
     required this.name,
     required this.category,
+    required this.description,
+    required this.address,
+    required this.deliveryTime,
+    required this.rating,
+    required this.deliveryFee,
     required this.logoUrl,
     required this.products,
   });

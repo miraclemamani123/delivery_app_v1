@@ -1,33 +1,68 @@
 // lib/data/mock_data.dart
+//
+// Datos de ejemplo de la app. Negocios, direcciones y pedidos son ficticios.
 
 import '../models/business.dart';
+import '../models/order.dart';
 import '../models/product.dart';
 
 class MockData {
-  static final List<Business> businesses = [
+  static const List<Business> businesses = [
     Business(
       id: 'b1',
       name: 'Restaurante El Fogón Quillabambino',
       category: 'Restaurante',
+      description:
+          'Comida típica de la selva cusqueña preparada a la leña: chicharrón, '
+          'cecina, juanes y jugos de frutas del valle.',
+      address: 'Jr. Espinar 245, Quillabamba',
+      deliveryTime: '30-40 min',
+      rating: 4.7,
+      deliveryFee: 4.00,
       logoUrl: 'assets/images/fogon_logo.jpg',
       products: [
         Product(
           id: 'p1',
           name: 'Chicharrón de Cerdo',
+          description:
+              'Chicharrón de cerdo frito en su propia grasa, con yuca sancochada, '
+              'mote y sarsa criolla. Porción personal.',
           price: 18.00,
           imageUrl: 'assets/images/chicharron.jpg',
         ),
         Product(
           id: 'p2',
           name: 'Sopa de Chayo',
+          description:
+              'Sopa tradicional de la casa, servida bien caliente con verduras '
+              'y hierbas frescas del valle.',
           price: 12.00,
           imageUrl: 'assets/images/sopa_chayo.jpg',
         ),
         Product(
           id: 'p3',
           name: 'Jugo de Cocona',
+          description:
+              'Jugo natural de cocona, fruta amazónica de sabor ácido y '
+              'refrescante. Vaso de 500 ml.',
           price: 6.00,
           imageUrl: 'assets/images/jugo_cocona.jpg',
+        ),
+        Product(
+          id: 'p11',
+          name: 'Juane de Gallina',
+          description:
+              'Arroz sazonado con gallina, aceituna y huevo, envuelto en hoja '
+              'de bijao y cocido al vapor.',
+          price: 15.00,
+        ),
+        Product(
+          id: 'p12',
+          name: 'Cecina con Tacacho',
+          description:
+              'Cecina ahumada de cerdo con tacacho de plátano verde y '
+              'chorizo regional.',
+          price: 20.00,
         ),
       ],
     ),
@@ -35,19 +70,46 @@ class MockData {
       id: 'b2',
       name: 'Panadería Selva Dorada',
       category: 'Panadería',
+      description:
+          'Pan horneado cada mañana con productos de la zona: yuca, plátano, '
+          'cacao y café de La Convención.',
+      address: 'Av. Martín Pío Concha 410, Quillabamba',
+      deliveryTime: '20-30 min',
+      rating: 4.5,
+      deliveryFee: 3.00,
       logoUrl: 'assets/images/selva_dorada_logo.jpg',
       products: [
         Product(
           id: 'p4',
           name: 'Pan de Yuca',
+          description:
+              'Panecillo suave hecho con almidón de yuca y queso fresco. '
+              'Precio por unidad.',
           price: 2.50,
           imageUrl: 'assets/images/pan_yuca.jpg',
         ),
         Product(
           id: 'p5',
           name: 'Queque de Plátano',
+          description:
+              'Queque casero de plátano maduro con nueces y canela. '
+              'Porción familiar para 6 personas.',
           price: 8.00,
           imageUrl: 'assets/images/queque_platano.jpg',
+        ),
+        Product(
+          id: 'p13',
+          name: 'Empanada de Queso',
+          description: 'Empanada horneada rellena de queso fresco de la zona.',
+          price: 3.00,
+        ),
+        Product(
+          id: 'p14',
+          name: 'Café de La Convención (250 g)',
+          description:
+              'Café molido de altura, cultivado y tostado en los valles de '
+              'La Convención.',
+          price: 15.00,
         ),
       ],
     ),
@@ -55,25 +117,43 @@ class MockData {
       id: 'b3',
       name: 'Frutería La Quillabambina',
       category: 'Frutas y Verduras',
+      description:
+          'Frutas frescas traídas cada día desde las chacras del valle de '
+          'La Convención.',
+      address: 'Mercado Central de Quillabamba, puesto 18',
+      deliveryTime: '25-35 min',
+      rating: 4.8,
+      deliveryFee: 3.50,
       logoUrl: 'assets/images/fruteria_logo.jpg',
       products: [
         Product(
           id: 'p6',
           name: 'Piña Golden (unidad)',
+          description: 'Piña dulce y jugosa, ideal para jugos y postres.',
           price: 4.00,
           imageUrl: 'assets/images/pina.jpg',
         ),
         Product(
           id: 'p7',
           name: 'Cacao en Grano (500g)',
+          description:
+              'Cacao fermentado y secado al sol, listo para tostar o preparar '
+              'chocolate casero.',
           price: 10.00,
           imageUrl: 'assets/images/cacao.jpg',
         ),
         Product(
           id: 'p8',
           name: 'Palta Fuerte (kg)',
+          description: 'Palta cremosa en su punto. Aproximadamente 3 unidades por kilo.',
           price: 5.50,
           imageUrl: 'assets/images/palta.jpg',
+        ),
+        Product(
+          id: 'p15',
+          name: 'Plátano de Seda (mano)',
+          description: 'Mano de plátano de seda maduro, de 12 a 14 unidades.',
+          price: 4.50,
         ),
       ],
     ),
@@ -81,21 +161,115 @@ class MockData {
       id: 'b4',
       name: 'Farmacia San Martín',
       category: 'Farmacia',
+      description:
+          'Medicamentos de venta libre, cuidado personal y primeros auxilios.',
+      address: 'Jr. Libertad 128, Quillabamba',
+      deliveryTime: '15-25 min',
+      rating: 4.6,
+      deliveryFee: 3.00,
       logoUrl: 'assets/images/farmacia_logo.jpg',
       products: [
         Product(
           id: 'p9',
           name: 'Paracetamol 500mg (caja)',
+          description: 'Caja de 10 tabletas. Para dolor y fiebre. Venta libre.',
           price: 3.50,
           imageUrl: 'assets/images/paracetamol.jpg',
         ),
         Product(
           id: 'p10',
           name: 'Alcohol en Gel 250ml',
+          description: 'Gel antibacterial con 70% de alcohol, con aloe vera.',
           price: 7.00,
           imageUrl: 'assets/images/alcohol_gel.jpg',
+        ),
+        Product(
+          id: 'p16',
+          name: 'Repelente de Insectos 120ml',
+          description:
+              'Protección contra zancudos durante varias horas. '
+              'Indispensable en la selva.',
+          price: 14.00,
+        ),
+        Product(
+          id: 'p17',
+          name: 'Suero Oral (1 litro)',
+          description: 'Rehidratante oral sabor naranja para los días de calor.',
+          price: 4.50,
         ),
       ],
     ),
   ];
+
+  /// Categorías sin repetir, en el orden en que aparecen.
+  static List<String> get categories =>
+      businesses.map((business) => business.category).toSet().toList();
+
+  static const List<String> favoriteBusinessIds = ['b1', 'b3'];
+
+  static List<Business> get favoriteBusinesses => businesses
+      .where((business) => favoriteBusinessIds.contains(business.id))
+      .toList();
+
+  static const List<Order> orders = [
+    Order(
+      id: 'QX-1042',
+      businessName: 'Restaurante El Fogón Quillabambino',
+      date: '03/10/2026',
+      items: ['2 x Chicharrón de Cerdo', '1 x Jugo de Cocona'],
+      total: 46.00,
+      status: OrderStatus.enCamino,
+    ),
+    Order(
+      id: 'QX-1038',
+      businessName: 'Panadería Selva Dorada',
+      date: '28/09/2026',
+      items: ['6 x Pan de Yuca', '1 x Queque de Plátano'],
+      total: 26.00,
+      status: OrderStatus.entregado,
+    ),
+    Order(
+      id: 'QX-1031',
+      businessName: 'Farmacia San Martín',
+      date: '20/09/2026',
+      items: ['1 x Alcohol en Gel 250ml'],
+      total: 10.00,
+      status: OrderStatus.cancelado,
+    ),
+  ];
+
+  static const List<({String question, String answer})> faqs = [
+    (
+      question: '¿En qué zonas hacen delivery?',
+      answer:
+          'Repartimos en Quillabamba y sus sectores cercanos. El tiempo de '
+          'entrega depende de cada negocio.',
+    ),
+    (
+      question: '¿Cuánto cuesta el envío?',
+      answer:
+          'Cada negocio tiene su propio costo de envío, que ves en su detalle '
+          'y en el carrito antes de confirmar.',
+    ),
+    (
+      question: '¿Cómo puedo pagar?',
+      answer:
+          'Puedes pagar en efectivo al recibir tu pedido o con Yape/Plin al '
+          'repartidor.',
+    ),
+    (
+      question: '¿Puedo pedir de varios negocios a la vez?',
+      answer:
+          'Sí. Se cobra un envío por cada negocio incluido en tu pedido.',
+    ),
+    (
+      question: '¿Qué hago si mi pedido llega incompleto?',
+      answer:
+          'Escríbenos desde esta pantalla y te ayudamos con la reposición '
+          'o devolución.',
+    ),
+  ];
+
+  static const String supportPhone = '984 000 000';
+  static const String supportEmail = 'soporte@quillaexpress.pe';
 }

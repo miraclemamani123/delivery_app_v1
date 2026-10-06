@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../models/business.dart';
-import '../core/theme/app_theme.dart';
+import 'app_image.dart';
 import 'product_item.dart';
 
 class BusinessCard extends StatelessWidget {
@@ -23,22 +23,11 @@ class BusinessCard extends StatelessWidget {
             // Encabezado del negocio
             Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    business.logoUrl,
-                    width: 48,
-                    height: 48,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        width: 48,
-                        height: 48,
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        child: const Icon(Icons.storefront, color: AppColors.primary),
-                      );
-                    },
-                  ),
+                AppImage(
+                  path: business.logoUrl,
+                  width: 48,
+                  height: 48,
+                  fallbackIcon: Icons.storefront,
                 ),
                 const SizedBox(width: 10),
                 Expanded(

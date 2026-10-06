@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../core/theme/app_theme.dart';
+import 'app_image.dart';
 
 class ProductItem extends StatelessWidget {
   final Product product;
@@ -21,23 +22,7 @@ class ProductItem extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.asset(
-              product.imageUrl,
-              width: width,
-              height: imageHeight,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  width: width,
-                  height: imageHeight,
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  child: const Icon(Icons.fastfood, color: AppColors.primary),
-                );
-              },
-            ),
-          ),
+          AppImage(path: product.imageUrl, width: width, height: imageHeight),
           const SizedBox(height: 4),
           Text(
             product.name,
