@@ -1,6 +1,9 @@
 // lib/data/mock_data.dart
 //
 // Datos de ejemplo de la app. Negocios, direcciones y pedidos son ficticios.
+//
+// maxPerOrder: máximo de unidades por pedido de cada producto. Si no se
+// indica, se usa AppLimits.defaultMaxPerProduct (ej. el café de p14).
 
 import '../models/business.dart';
 import '../models/order.dart';
@@ -29,6 +32,7 @@ class MockData {
               'mote y sarsa criolla. Porción personal.',
           price: 18.00,
           imageUrl: 'assets/images/chicharron.jpg',
+          maxPerOrder: 3,
         ),
         Product(
           id: 'p2',
@@ -38,6 +42,7 @@ class MockData {
               'y hierbas frescas del valle.',
           price: 12.00,
           imageUrl: 'assets/images/sopa_chayo.jpg',
+          maxPerOrder: 3,
         ),
         Product(
           id: 'p3',
@@ -47,6 +52,7 @@ class MockData {
               'refrescante. Vaso de 500 ml.',
           price: 6.00,
           imageUrl: 'assets/images/jugo_cocona.jpg',
+          maxPerOrder: 6,
         ),
         Product(
           id: 'p11',
@@ -55,6 +61,7 @@ class MockData {
               'Arroz sazonado con gallina, aceituna y huevo, envuelto en hoja '
               'de bijao y cocido al vapor.',
           price: 15.00,
+          maxPerOrder: 3,
         ),
         Product(
           id: 'p12',
@@ -63,6 +70,7 @@ class MockData {
               'Cecina ahumada de cerdo con tacacho de plátano verde y '
               'chorizo regional.',
           price: 20.00,
+          maxPerOrder: 3,
         ),
       ],
     ),
@@ -87,6 +95,7 @@ class MockData {
               'Precio por unidad.',
           price: 2.50,
           imageUrl: 'assets/images/pan_yuca.jpg',
+          maxPerOrder: 8,
         ),
         Product(
           id: 'p5',
@@ -96,12 +105,14 @@ class MockData {
               'Porción familiar para 6 personas.',
           price: 8.00,
           imageUrl: 'assets/images/queque_platano.jpg',
+          maxPerOrder: 2,
         ),
         Product(
           id: 'p13',
           name: 'Empanada de Queso',
           description: 'Empanada horneada rellena de queso fresco de la zona.',
           price: 3.00,
+          maxPerOrder: 6,
         ),
         Product(
           id: 'p14',
@@ -132,6 +143,7 @@ class MockData {
           description: 'Piña dulce y jugosa, ideal para jugos y postres.',
           price: 4.00,
           imageUrl: 'assets/images/pina.jpg',
+          maxPerOrder: 4,
         ),
         Product(
           id: 'p7',
@@ -141,6 +153,7 @@ class MockData {
               'chocolate casero.',
           price: 10.00,
           imageUrl: 'assets/images/cacao.jpg',
+          maxPerOrder: 3,
         ),
         Product(
           id: 'p8',
@@ -148,12 +161,14 @@ class MockData {
           description: 'Palta cremosa en su punto. Aproximadamente 3 unidades por kilo.',
           price: 5.50,
           imageUrl: 'assets/images/palta.jpg',
+          maxPerOrder: 4,
         ),
         Product(
           id: 'p15',
           name: 'Plátano de Seda (mano)',
           description: 'Mano de plátano de seda maduro, de 12 a 14 unidades.',
           price: 4.50,
+          maxPerOrder: 3,
         ),
       ],
     ),
@@ -175,6 +190,7 @@ class MockData {
           description: 'Caja de 10 tabletas. Para dolor y fiebre. Venta libre.',
           price: 3.50,
           imageUrl: 'assets/images/paracetamol.jpg',
+          maxPerOrder: 2,
         ),
         Product(
           id: 'p10',
@@ -182,6 +198,7 @@ class MockData {
           description: 'Gel antibacterial con 70% de alcohol, con aloe vera.',
           price: 7.00,
           imageUrl: 'assets/images/alcohol_gel.jpg',
+          maxPerOrder: 4,
         ),
         Product(
           id: 'p16',
@@ -190,12 +207,14 @@ class MockData {
               'Protección contra zancudos durante varias horas. '
               'Indispensable en la selva.',
           price: 14.00,
+          maxPerOrder: 3,
         ),
         Product(
           id: 'p17',
           name: 'Suero Oral (1 litro)',
           description: 'Rehidratante oral sabor naranja para los días de calor.',
           price: 4.50,
+          maxPerOrder: 6,
         ),
       ],
     ),

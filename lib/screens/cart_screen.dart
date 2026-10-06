@@ -1,6 +1,7 @@
 // lib/screens/cart_screen.dart
 
 import 'package:flutter/material.dart';
+import '../core/constants/app_limits.dart';
 import '../core/theme/app_theme.dart';
 import '../models/cart.dart';
 import '../models/cart_item.dart';
@@ -55,6 +56,7 @@ class CartScreen extends StatelessWidget {
                     child: ListView(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       children: [
+                        if (cart.isOrderFull) const _OrderLimitNotice(),
                         for (final item in cart.items) _CartItemTile(item: item, cart: cart),
                       ],
                     ),
@@ -164,7 +166,8 @@ class _CartItemTile extends StatelessWidget {
                           IconButton.outlined(
                             tooltip: 'Agregar uno',
                             visualDensity: VisualDensity.compact,
-                            onPressed: () => cart.increment(product.id),
+                            // Deshabilitado al llegar al tope del producto o del pedido.
+                            onPressed: cart.canIncrement(product) ? () => cart.increment(product.id) : null,
                             icon: const Icon(Icons.add, size: 18),
                           ),
                         ],
@@ -178,6 +181,11 @@ class _CartItemTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (item.quantity >= product.maxPerOrder)
+                    Text(
+                      'Máximo ${product.maxPerOrder} por pedido',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
                 ],
               ),
             ),
@@ -212,6 +220,8 @@ class _CartSummary extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _OrderCounter(cart: cart),
+              const SizedBox(height: 8),
               _SummaryRow(label: 'Subtotal', value: cart.subtotal),
               _SummaryRow(label: 'Envío', value: cart.deliveryFee),
               const Divider(),
@@ -230,6 +240,111 @@ class _CartSummary extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Aviso al llegar al tope del pedido, con la opción de "Pedido especial"
+/// (simulado). Va al inicio de la lista para no achicarla en celulares.
+class _OrderLimitNotice extends StatelessWidget {
+  const _OrderLimitNotice();
+
+  void _showSpecialOrderDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.local_shipping_outlined, color: AppColors.primary, size: 48),
+        title: const Text('Pedido especial'),
+        content: const Text(
+          'Para pedidos grandes, el negocio se comunicará contigo para '
+          'coordinar la cantidad, el vehículo y el horario de entrega.\n\n'
+          'Esta es una simulación: no se envió ninguna solicitud.',
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      color: AppColors.secondary.withValues(alpha: 0.1),
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline, color: AppColors.secondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Máximo ${AppLimits.maxPerOrder} productos por pedido para garantizar una entrega segura.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: () => _showSpecialOrderDialog(context),
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('Pedido especial'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Contador "X/10 productos" con barra de progreso.
+class _OrderCounter extends StatelessWidget {
+  final Cart cart;
+
+  const _OrderCounter({required this.cart});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = cart.isOrderFull ? AppColors.secondary : AppColors.primary;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.shopping_bag_outlined, size: 18, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '${cart.totalQuantity}/${AppLimits.maxPerOrder} productos',
+                style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(
+          value: cart.totalQuantity / AppLimits.maxPerOrder,
+          color: color,
+          backgroundColor: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ],
     );
   }
 }

@@ -1,9 +1,33 @@
 // lib/models/cart.dart
 
 import 'package:flutter/foundation.dart';
+import '../core/constants/app_limits.dart';
 import 'business.dart';
 import 'cart_item.dart';
 import 'product.dart';
+
+/// Qué pasó al intentar agregar unidades al carrito.
+enum CartAddStatus {
+  /// Se agregaron todas las unidades pedidas.
+  added,
+
+  /// Se agregó menos de lo pedido (o nada) por el máximo del producto.
+  productLimitReached,
+
+  /// Se agregó menos de lo pedido (o nada) por el tope del pedido completo.
+  orderLimitReached,
+}
+
+class CartAddResult {
+  final CartAddStatus status;
+
+  /// Unidades que realmente entraron al carrito (puede ser 0).
+  final int addedQuantity;
+
+  const CartAddResult(this.status, this.addedQuantity);
+
+  bool get wasLimited => status != CartAddStatus.added;
+}
 
 /// Estado del carrito. Avisa a la interfaz con notifyListeners()
 /// cada vez que cambia (sin paquetes externos).
@@ -17,6 +41,9 @@ class Cart extends ChangeNotifier {
   /// Cantidad total de unidades (para el contador del ícono).
   int get totalQuantity => _items.fold(0, (sum, item) => sum + item.quantity);
 
+  /// true cuando el pedido llegó a AppLimits.maxPerOrder unidades.
+  bool get isOrderFull => totalQuantity >= AppLimits.maxPerOrder;
+
   double get subtotal => _items.fold(0, (sum, item) => sum + item.subtotal);
 
   /// Se cobra un envío por cada negocio distinto del carrito.
@@ -27,21 +54,42 @@ class Cart extends ChangeNotifier {
 
   double get total => subtotal + deliveryFee;
 
-  void add(Product product, Business business, {int quantity = 1}) {
-    final item = _find(product.id);
-    if (item != null) {
-      item.quantity += quantity;
-    } else {
-      _items.add(CartItem(product: product, business: business, quantity: quantity));
+  int quantityOf(String productId) => _find(productId)?.quantity ?? 0;
+
+  /// Se puede sumar una unidad más sin pasar ningún tope.
+  bool canIncrement(Product product) =>
+      quantityOf(product.id) < product.maxPerOrder && !isOrderFull;
+
+  /// Agrega hasta [quantity] unidades respetando el máximo del producto
+  /// y el tope del pedido. Si no entran todas, agrega hasta el límite.
+  CartAddResult add(Product product, Business business, {int quantity = 1}) {
+    final productRoom = product.maxPerOrder - quantityOf(product.id);
+    final orderRoom = AppLimits.maxPerOrder - totalQuantity;
+    final room = productRoom < orderRoom ? productRoom : orderRoom;
+    final toAdd = quantity.clamp(0, room < 0 ? 0 : room);
+
+    if (toAdd > 0) {
+      final item = _find(product.id);
+      if (item != null) {
+        item.quantity += toAdd;
+      } else {
+        _items.add(CartItem(product: product, business: business, quantity: toAdd));
+      }
+      notifyListeners();
     }
-    notifyListeners();
+
+    if (toAdd == quantity) return CartAddResult(CartAddStatus.added, toAdd);
+    final status = orderRoom < productRoom
+        ? CartAddStatus.orderLimitReached
+        : CartAddStatus.productLimitReached;
+    return CartAddResult(status, toAdd);
   }
 
-  void increment(String productId) {
+  /// Suma una unidad (botón "+" del carrito), con las mismas validaciones.
+  CartAddResult increment(String productId) {
     final item = _find(productId);
-    if (item == null) return;
-    item.quantity++;
-    notifyListeners();
+    if (item == null) return const CartAddResult(CartAddStatus.added, 0);
+    return add(item.product, item.business);
   }
 
   /// Resta una unidad; si llega a 0, el producto sale del carrito.

@@ -1,5 +1,7 @@
 // lib/models/product.dart
 
+import '../core/constants/app_limits.dart';
+
 class Product {
   final String id;
   final String name;
@@ -10,11 +12,15 @@ class Product {
   /// (se muestra un ícono de relleno).
   final String? imageUrl;
 
+  /// Máximo de unidades de este producto en un pedido.
+  final int maxPerOrder;
+
   const Product({
     required this.id,
     required this.name,
     required this.description,
     required this.price,
     this.imageUrl,
+    this.maxPerOrder = AppLimits.defaultMaxPerProduct,
   });
 }

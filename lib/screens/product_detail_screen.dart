@@ -1,8 +1,10 @@
 // lib/screens/product_detail_screen.dart
 
 import 'package:flutter/material.dart';
+import '../core/constants/app_limits.dart';
 import '../core/theme/app_theme.dart';
 import '../models/business.dart';
+import '../models/cart.dart';
 import '../models/product.dart';
 import '../widgets/app_image.dart';
 import '../widgets/cart_icon_button.dart';
@@ -28,13 +30,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _quantity = 1;
 
   void _addToCart() {
-    CartScope.read(context).add(widget.product, widget.business, quantity: _quantity);
+    final result = CartScope.read(context).add(widget.product, widget.business, quantity: _quantity);
 
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: Text('Agregado al carrito: $_quantity x ${widget.product.name}'),
+        content: Text(_resultMessage(result)),
         action: SnackBarAction(
           label: 'Ver carrito',
           onPressed: () {
@@ -49,6 +51,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ),
     );
     setState(() => _quantity = 1);
+  }
+
+  /// Texto del SnackBar según si se agregó todo o se llegó a un tope.
+  String _resultMessage(CartAddResult result) {
+    final product = widget.product;
+    final added = result.addedQuantity;
+
+    switch (result.status) {
+      case CartAddStatus.added:
+        return 'Agregado al carrito: $added x ${product.name}';
+      case CartAddStatus.productLimitReached:
+        final limit = 'Máximo ${product.maxPerOrder} de ${product.name} por pedido.';
+        return added > 0
+            ? 'Solo se agregaron $added: $limit'
+            : 'Ya tienes el máximo en tu carrito. $limit';
+      case CartAddStatus.orderLimitReached:
+        const limit = 'Máximo ${AppLimits.maxPerOrder} productos por pedido.';
+        return added > 0
+            ? 'Solo se agregaron $added: $limit'
+            : 'Tu pedido ya está completo. $limit';
+    }
   }
 
   @override
@@ -154,10 +177,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
             IconButton.outlined(
               tooltip: 'Agregar uno',
-              onPressed: () => setState(() => _quantity++),
+              // El selector no pasa del máximo del producto.
+              onPressed: _quantity < product.maxPerOrder ? () => setState(() => _quantity++) : null,
               icon: const Icon(Icons.add),
             ),
           ],
+        ),
+        Text(
+          'Máximo ${product.maxPerOrder} por pedido',
+          textAlign: TextAlign.end,
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
