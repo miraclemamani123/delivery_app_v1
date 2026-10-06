@@ -1,0 +1,99 @@
+// test/checkout_guard_test.dart
+//
+// Guardia de pago: sin sesión, "Continuar con el pago" pide iniciar sesión
+// y, al hacerlo, lleva directo al checkout sin perder el carrito.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:app_delivey/data/mock_data.dart';
+import 'package:app_delivey/main.dart';
+import 'package:app_delivey/models/cart.dart';
+import 'package:app_delivey/screens/checkout_screen.dart';
+import 'package:app_delivey/screens/login_screen.dart';
+import 'package:app_delivey/widgets/cart_scope.dart';
+import 'package:app_delivey/widgets/session_scope.dart';
+
+void main() {
+  late Cart cart;
+
+  /// Abre la app, agrega 2 productos y abre el carrito.
+  Future<void> openCartWithProducts(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const QuillaExpressApp());
+    final fogon = MockData.businesses[0];
+    cart = CartScope.read(tester.element(find.byType(Scaffold)));
+    cart.add(fogon.products[0], fogon, quantity: 2);
+
+    await tester.tap(find.byTooltip('Carrito'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapButton(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('sin sesión, pide iniciar sesión y luego va al checkout', (tester) async {
+    await openCartWithProducts(tester);
+
+    await tapButton(tester, 'Continuar con el pago');
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Inicia sesión para continuar con tu pedido'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'demo@quillaexpress.pe');
+    await tester.enterText(find.byType(TextFormField).at(1), 'demo123');
+    await tapButton(tester, 'Ingresar');
+
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(cart.totalQuantity, 2);
+  });
+
+  testWidgets('si vuelve atrás sin iniciar sesión, no llega al checkout', (tester) async {
+    await openCartWithProducts(tester);
+
+    await tapButton(tester, 'Continuar con el pago');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CheckoutScreen), findsNothing);
+    expect(find.text('Continuar con el pago'), findsOneWidget);
+    expect(cart.totalQuantity, 2);
+  });
+
+  testWidgets('registrarse desde el login también lleva al checkout', (tester) async {
+    await openCartWithProducts(tester);
+
+    await tapButton(tester, 'Continuar con el pago');
+    await tapButton(tester, '¿No tienes cuenta? Regístrate');
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Ana Quispe');
+    await tester.enterText(fields.at(1), '900000001');
+    await tester.enterText(fields.at(2), 'ana@correo.pe');
+    await tester.enterText(fields.at(3), 'secreto1');
+    await tester.enterText(fields.at(4), 'secreto1');
+    await tapButton(tester, 'Crear cuenta');
+
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(cart.totalQuantity, 2);
+  });
+
+  testWidgets('con sesión iniciada, va directo al checkout', (tester) async {
+    await openCartWithProducts(tester);
+    SessionScope.read(tester.element(find.byType(Scaffold).last))
+        .login('demo@quillaexpress.pe', 'demo123');
+
+    await tapButton(tester, 'Continuar con el pago');
+
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+  });
+}

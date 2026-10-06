@@ -11,7 +11,10 @@ import 'register_screen.dart';
 /// Al iniciar sesión se cierra devolviendo `true`, para que quien la abrió
 /// sepa que ya hay sesión (por ejemplo, el carrito para ir al pago).
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// Aviso opcional arriba del formulario (por ejemplo, desde el carrito).
+  final String? message;
+
+  const LoginScreen({super.key, this.message});
 
   // Validaciones compartidas con RegisterScreen.
   static String? validateEmail(String? value) {
@@ -92,6 +95,23 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.message != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.lock_outline, color: AppColors.secondary),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(widget.message!, style: textTheme.bodyMedium)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     const Icon(Icons.delivery_dining, size: 56, color: AppColors.primary),
                     const SizedBox(height: 8),
                     Text(

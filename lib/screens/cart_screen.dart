@@ -8,35 +8,30 @@ import '../models/cart_item.dart';
 import '../widgets/app_image.dart';
 import '../widgets/cart_scope.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/session_scope.dart';
+import 'checkout_screen.dart';
+import 'login_screen.dart';
 
 /// Carrito: productos agregados, cantidades (+/-), eliminar y total en S/.
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
-  void _confirmOrder(BuildContext context, Cart cart) {
-    final total = cart.total;
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.check_circle_outline, color: AppColors.primary, size: 48),
-        title: const Text('¡Pedido confirmado!'),
-        content: Text(
-          'Total: S/ ${total.toStringAsFixed(2)}\n\n'
-          'Este es un pedido de demostración: no se realizó ningún cobro '
-          'ni se envió a ningún negocio.',
+  /// Guardia de pago: sin sesión, primero abre el login. Si el usuario
+  /// inicia sesión (o se registra), sigue directo al checkout. El carrito
+  /// no se toca en ningún momento.
+  Future<void> _continueToPayment(BuildContext context) async {
+    if (!SessionScope.read(context).isLoggedIn) {
+      final loggedIn = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(message: 'Inicia sesión para continuar con tu pedido'),
         ),
-        actions: [
-          ElevatedButton(
-            onPressed: () {
-              cart.clear();
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            },
-            child: const Text('Aceptar'),
-          ),
-        ],
-      ),
+      );
+      if (loggedIn != true || !context.mounted) return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CheckoutScreen()),
     );
   }
 
@@ -61,7 +56,7 @@ class CartScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _CartSummary(cart: cart, onConfirm: () => _confirmOrder(context, cart)),
+                  _CartSummary(cart: cart, onContinue: () => _continueToPayment(context)),
                 ],
               ),
             ),
@@ -203,9 +198,9 @@ class _CartItemTile extends StatelessWidget {
 
 class _CartSummary extends StatelessWidget {
   final Cart cart;
-  final VoidCallback onConfirm;
+  final VoidCallback onContinue;
 
-  const _CartSummary({required this.cart, required this.onConfirm});
+  const _CartSummary({required this.cart, required this.onContinue});
 
   @override
   Widget build(BuildContext context) {
@@ -232,9 +227,9 @@ class _CartSummary extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: onConfirm,
+                onPressed: onContinue,
                 style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                child: const Text('Confirmar pedido'),
+                child: const Text('Continuar con el pago'),
               ),
             ],
           ),
