@@ -136,8 +136,10 @@ void main() {
       expect(orderById(id).status, OrderStatus.enCamino);
       expect(orderById(id).courierName, 'Carlos Demo');
 
-      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.entregado), isNull);
-      expect(orderById(id).status, OrderStatus.entregado);
+      // "Entregado" lo marca solo el repartidor.
+      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.entregado), isNotNull);
+      expect(orderById(id).status, OrderStatus.enCamino);
+      expect(BusinessPanel.nextStatuses(OrderStatus.enCamino), [OrderStatus.cancelado]);
     });
 
     test('elige al repartidor aprobado con menos pedidos en camino', () async {

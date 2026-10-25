@@ -113,12 +113,32 @@ class OrdersDao {
     });
   }
 
+  static const String _ownCourier = '(SELECT id FROM couriers WHERE user_id = '
+      '(SELECT id FROM users WHERE email = ?))';
+
+  /// Pedidos asignados al repartidor con sesión, el más reciente primero.
+  Future<List<Order>> ordersOfCourier(String courierEmail) =>
+      _orders('o.courier_id = $_ownCourier', [courierEmail]);
+
+  /// El repartidor marca como entregado un pedido suyo que está en camino.
+  /// Devuelve null, o un mensaje si no se pudo.
+  Future<String?> markDelivered(String courierEmail, String orderId) async {
+    final updated = await _db.update(
+      'orders',
+      {'status': orderStatusToDb(OrderStatus.entregado)},
+      where: "id = ? AND status = 'en_camino' AND courier_id = $_ownCourier",
+      whereArgs: [DbIds.parse(orderId, 'QX-'), courierEmail],
+    );
+    return updated == 1 ? null : 'Este pedido ya no está en camino contigo';
+  }
+
   Future<List<Order>> _orders(String where, List<Object?> args) async {
     final rows = await _db.rawQuery('''
       SELECT o.*, p.method, p.cash_given_cents, p.change_cents,
-             cu.name AS customer_name, ru.name AS courier_name
+             cu.name AS customer_name, ru.name AS courier_name, b.address AS business_address
       FROM orders o
       LEFT JOIN payments p ON p.order_id = o.id
+      JOIN businesses b ON b.id = o.business_id
       JOIN users cu ON cu.id = o.customer_user_id
       LEFT JOIN couriers r ON r.id = o.courier_id
       LEFT JOIN users ru ON ru.id = r.user_id
@@ -158,6 +178,7 @@ class OrdersDao {
           changeDue: row['change_cents'] == null ? null : DbFormat.fromCents(row['change_cents'] as int),
           customerName: row['customer_name'] as String?,
           courierName: row['courier_name'] as String?,
+          businessAddress: row['business_address'] as String?,
         ),
     ];
   }

@@ -96,12 +96,13 @@ class BusinessPanel extends ChangeNotifier {
 
   // ---------- Pedidos ----------
   // en preparación → en camino (se asigna repartidor) o cancelado;
-  // en camino → entregado o cancelado.
+  // en camino → cancelado. "Entregado" lo marca solo el repartidor
+  // (CourierPanel).
 
-  /// Siguientes estados posibles de un pedido, para mostrar los botones.
+  /// Siguientes estados que puede elegir el negocio, para mostrar los botones.
   static List<OrderStatus> nextStatuses(OrderStatus status) => switch (status) {
         OrderStatus.enPreparacion => const [OrderStatus.enCamino, OrderStatus.cancelado],
-        OrderStatus.enCamino => const [OrderStatus.entregado, OrderStatus.cancelado],
+        OrderStatus.enCamino => const [OrderStatus.cancelado],
         OrderStatus.entregado || OrderStatus.cancelado => const [],
       };
 

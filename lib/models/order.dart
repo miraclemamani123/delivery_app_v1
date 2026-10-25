@@ -39,9 +39,10 @@ class Order {
   final double? cashGiven; // "paga con", solo para pagos en efectivo
   final double? changeDue; // vuelto, solo para pagos en efectivo
 
-  // Para el panel del negocio.
+  // Para los paneles del negocio y del repartidor.
   final String? customerName;
   final String? courierName; // null mientras no tiene repartidor
+  final String? businessAddress; // dónde recoge el repartidor
 
   const Order({
     required this.id,
@@ -57,5 +58,6 @@ class Order {
     this.changeDue,
     this.customerName,
     this.courierName,
+    this.businessAddress,
   });
 }
