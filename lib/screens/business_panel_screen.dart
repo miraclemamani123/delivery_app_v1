@@ -8,6 +8,7 @@ import '../models/user.dart';
 import '../widgets/app_image.dart';
 import '../widgets/app_state_scope.dart';
 import '../widgets/partner_scope.dart';
+import '../widgets/order_timeline.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
 import '../widgets/session_scope.dart';
@@ -180,6 +181,8 @@ class _ReceivedOrderCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text('${order.customerName ?? 'Cliente'} · ${order.date}', style: mutedStyle),
+            const SizedBox(height: 12),
+            OrderTimeline(order: order),
             const Divider(height: 20),
             for (final item in order.items) Text(item, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),

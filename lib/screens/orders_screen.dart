@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/order.dart';
+import '../widgets/order_timeline.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/session_scope.dart';
 
@@ -68,6 +69,8 @@ class _OrderCard extends StatelessWidget {
               order.date,
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
+            const SizedBox(height: 12),
+            OrderTimeline(order: order),
             const Divider(height: 20),
             for (final item in order.items) Text(item, style: theme.textTheme.bodyMedium),
             if (order.paymentMethod != null || order.estimatedTime != null) ...[

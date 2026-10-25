@@ -7,6 +7,7 @@ import '../models/order.dart';
 import '../models/user.dart';
 import '../widgets/app_state_scope.dart';
 import '../widgets/partner_scope.dart';
+import '../widgets/order_timeline.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
 import '../widgets/session_scope.dart';
@@ -183,6 +184,8 @@ class _DeliveryCard extends StatelessWidget {
               ],
             ),
             Text(order.date, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 12),
+            OrderTimeline(order: order),
             const Divider(height: 20),
             _Step(
               icon: Icons.storefront,
