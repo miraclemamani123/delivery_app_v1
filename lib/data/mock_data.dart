@@ -404,7 +404,8 @@ class MockData {
     (
       question: '¿Puedo pedir de varios negocios a la vez?',
       answer:
-          'Sí. Se cobra un envío por cada negocio incluido en tu pedido.',
+          'No. Cada pedido es de un solo negocio. Si agregas un producto de '
+          'otro negocio, te preguntamos si quieres vaciar el carrito primero.',
     ),
     (
       question: '¿Qué hago si mi pedido llega incompleto?',

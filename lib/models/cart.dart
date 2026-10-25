@@ -16,6 +16,9 @@ enum CartAddStatus {
 
   /// Se agregó menos de lo pedido (o nada) por el tope del pedido completo.
   orderLimitReached,
+
+  /// No se agregó nada: el carrito ya tiene productos de otro negocio.
+  differentBusiness,
 }
 
 class CartAddResult {
@@ -38,6 +41,9 @@ class Cart extends ChangeNotifier {
 
   bool get isEmpty => _items.isEmpty;
 
+  /// Negocio del pedido: un pedido pertenece a un solo negocio (null si está vacío).
+  Business? get business => _items.isEmpty ? null : _items.first.business;
+
   /// Cantidad total de unidades (para el contador del ícono).
   int get totalQuantity => _items.fold(0, (sum, item) => sum + item.quantity);
 
@@ -46,29 +52,13 @@ class Cart extends ChangeNotifier {
 
   double get subtotal => _items.fold(0, (sum, item) => sum + item.subtotal);
 
-  /// Se cobra un envío por cada negocio distinto del carrito.
-  double get deliveryFee {
-    final businesses = {for (final item in _items) item.business.id: item.business};
-    return businesses.values.fold(0, (sum, business) => sum + business.deliveryFee);
-  }
+  /// El envío es el del único negocio del pedido.
+  double get deliveryFee => business?.deliveryFee ?? 0;
 
   double get total => subtotal + deliveryFee;
 
-  /// Tiempo estimado: el del negocio más lento del carrito (ej. "30-40 min").
-  String get estimatedDeliveryTime {
-    String slowest = '';
-    var slowestMinutes = -1;
-    for (final item in _items) {
-      final time = item.business.deliveryTime;
-      final numbers = RegExp(r'\d+').allMatches(time).map((m) => int.parse(m.group(0)!));
-      final minutes = numbers.isEmpty ? 0 : numbers.last;
-      if (minutes > slowestMinutes) {
-        slowestMinutes = minutes;
-        slowest = time;
-      }
-    }
-    return slowest;
-  }
+  /// Tiempo estimado del negocio del pedido (ej. "30-40 min").
+  String get estimatedDeliveryTime => business?.deliveryTime ?? '';
 
   int quantityOf(String productId) => _find(productId)?.quantity ?? 0;
 
@@ -78,7 +68,13 @@ class Cart extends ChangeNotifier {
 
   /// Agrega hasta [quantity] unidades respetando el máximo del producto
   /// y el tope del pedido. Si no entran todas, agrega hasta el límite.
+  /// Si el carrito tiene productos de otro negocio, no agrega nada.
   CartAddResult add(Product product, Business business, {int quantity = 1}) {
+    final current = this.business;
+    if (current != null && current.id != business.id) {
+      return const CartAddResult(CartAddStatus.differentBusiness, 0);
+    }
+
     final productRoom = product.maxPerOrder - quantityOf(product.id);
     final orderRoom = AppLimits.maxPerOrder - totalQuantity;
     final room = productRoom < orderRoom ? productRoom : orderRoom;
@@ -128,6 +124,15 @@ class Cart extends ChangeNotifier {
   void clear() {
     _items.clear();
     notifyListeners();
+  }
+
+  /// Vacía el carrito y agrega el producto (cambio de negocio confirmado).
+  CartAddResult clearAndAdd(Product product, Business business, {int quantity = 1}) {
+    _items.clear();
+    final result = add(product, business, quantity: quantity);
+    // Si no entró nada, add() no avisó, pero el carrito sí cambió.
+    if (result.addedQuantity == 0) notifyListeners();
+    return result;
   }
 
   CartItem? _find(String productId) {

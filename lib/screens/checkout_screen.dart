@@ -113,14 +113,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (paid != true || !mounted) return;
     }
 
-    final businessNames = {for (final item in cart.items) item.business.name};
     final changeDue = _method == PaymentMethod.efectivo
         ? PaymentValidators.changeFor(PaymentValidators.parseAmount(_cashController.text)!, cart.total)
         : null;
 
     final order = Order(
       id: session.nextOrderId(),
-      businessName: businessNames.join(', '),
+      businessName: cart.business!.name,
       date: _today(),
       items: [for (final item in cart.items) '${item.quantity} x ${item.product.name}'],
       total: cart.total,

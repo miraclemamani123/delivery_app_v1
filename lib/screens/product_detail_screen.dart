@@ -30,8 +30,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   int _quantity = 1;
 
-  void _addToCart() {
-    final result = CartScope.read(context).add(widget.product, widget.business, quantity: _quantity);
+  Future<void> _addToCart() async {
+    final cart = CartScope.read(context);
+    var result = cart.add(widget.product, widget.business, quantity: _quantity);
+
+    // Un pedido es de un solo negocio: para cambiar de negocio hay que vaciar el carrito.
+    if (result.status == CartAddStatus.differentBusiness) {
+      final currentBusiness = cart.business!;
+      final confirmed = await _confirmChangeBusiness(currentBusiness);
+      if (!confirmed || !mounted) return;
+      result = cart.clearAndAdd(widget.product, widget.business, quantity: _quantity);
+    }
+    if (!mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
@@ -54,6 +64,30 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     setState(() => _quantity = 1);
   }
 
+  Future<bool> _confirmChangeBusiness(Business currentBusiness) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Cambiar de negocio?'),
+        content: Text(
+          'Tu carrito tiene productos de ${currentBusiness.name}. '
+          '¿Quieres vaciarlo y agregar este producto de ${widget.business.name}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Vaciar y agregar'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   /// Texto del SnackBar según si se agregó todo o se llegó a un tope.
   String _resultMessage(CartAddResult result) {
     final product = widget.product;
@@ -72,6 +106,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         return added > 0
             ? 'Solo se agregaron $added: $limit'
             : 'Tu pedido ya está completo. $limit';
+      case CartAddStatus.differentBusiness:
+        return 'Tu carrito tiene productos de otro negocio.';
     }
   }
 
