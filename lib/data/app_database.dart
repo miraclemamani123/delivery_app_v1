@@ -16,12 +16,18 @@ import 'sample_data_loader.dart';
 /// Base de datos SQLite de la app. El esquema está en assets/db/schema.sql.
 ///
 /// - Abre (o crea) el archivo en la carpeta de documentos de la app.
+/// - Si el archivo es de una versión anterior del esquema, lo migra
+///   (`assets/db/migrations/v<N>.sql`) sin perder datos.
 /// - Activa las llaves foráneas en cada conexión.
 /// - Si la base está vacía, carga los datos de ejemplo de mock_data.dart.
 class AppDatabase {
   static const String schemaAsset = 'assets/db/schema.sql';
   static const String fileName = 'quillaexpress.db';
-  static const int schemaVersion = 1;
+
+  /// Versión 2: estado "listo" del pedido e historial de estados.
+  static const int schemaVersion = 2;
+
+  static String migrationAsset(int version) => 'assets/db/migrations/v$version.sql';
 
   final Database db;
   final String path;
@@ -45,11 +51,13 @@ class AppDatabase {
   }
 
   /// Abre la base. Las pruebas pasan [path] = inMemoryDatabasePath, su
-  /// propio [factory], el [schemaSql] leído del archivo y un [hasher] rápido.
+  /// propio [factory], el [schemaSql] y las migraciones leídos del archivo
+  /// ([loadMigration]) y un [hasher] rápido.
   static Future<AppDatabase> open({
     String? path,
     DatabaseFactory? factory,
     String? schemaSql,
+    Future<String> Function(int version)? loadMigration,
     PasswordHasher hasher = const PasswordHasher(),
   }) async {
     final sql = schemaSql ?? await rootBundle.loadString(schemaAsset);
@@ -66,10 +74,33 @@ class AppDatabase {
         // sqflite reutiliza la conexión de una misma ruta; una base en memoria
         // (pruebas) debe empezar siempre nueva.
         singleInstance: dbPath != inMemoryDatabasePath,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onConfigure: (db) async {
+          // Si hay que migrar, las llaves foráneas se activan después: al
+          // reconstruir una tabla, borrarla activaría los ON DELETE CASCADE.
+          final version = (await db.rawQuery('PRAGMA user_version')).first.values.first as int;
+          if (version == 0 || version >= schemaVersion) await db.execute('PRAGMA foreign_keys = ON');
+        },
         onCreate: (db, version) => _createSchema(db, sql),
+        onUpgrade: (db, oldVersion, newVersion) async {
+          final load = loadMigration ?? (version) => rootBundle.loadString(migrationAsset(version));
+          // Permite renombrar la tabla reconstruida aunque otros triggers la
+          // mencionen (ver assets/db/migrations/v2.sql).
+          await db.execute('PRAGMA legacy_alter_table = ON');
+          for (var version = oldVersion + 1; version <= newVersion; version++) {
+            await _createSchema(db, await load(version));
+          }
+        },
       ),
     );
+    await db.execute('PRAGMA legacy_alter_table = OFF');
+    await db.execute('PRAGMA foreign_keys = ON');
+    // Después de una migración, ningún dato puede quedar huérfano.
+    final orphans = await db.rawQuery('PRAGMA foreign_key_check');
+    if (orphans.isNotEmpty) {
+      await db.close();
+      throw StateError('La base de datos tiene referencias rotas: $orphans');
+    }
+
     final database = AppDatabase._(db, dbPath, hasher, sql);
     if (await database.isEmpty()) await SampleDataLoader(database).load();
     return database;
@@ -247,6 +278,7 @@ VehicleType vehicleFromDb(String value) =>
 
 String orderStatusToDb(OrderStatus status) => switch (status) {
       OrderStatus.enPreparacion => 'en_preparacion',
+      OrderStatus.listo => 'listo',
       OrderStatus.enCamino => 'en_camino',
       OrderStatus.entregado => 'entregado',
       OrderStatus.cancelado => 'cancelado',

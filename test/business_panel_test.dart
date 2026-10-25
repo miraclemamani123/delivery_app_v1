@@ -127,61 +127,78 @@ void main() {
       expect(fogon.orders.single.courierName, 'Carlos Demo');
     });
 
-    test('en camino asigna automáticamente un repartidor aprobado', () async {
+    test('"listo" asigna automáticamente un repartidor aprobado', () async {
       final id = await placeDemoOrder();
       expect(orderById(id).status, OrderStatus.enPreparacion);
       expect(orderById(id).courierName, isNull);
 
-      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.enCamino), isNull);
-      expect(orderById(id).status, OrderStatus.enCamino);
+      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.listo), isNull);
+      expect(orderById(id).status, OrderStatus.listo);
       expect(orderById(id).courierName, 'Carlos Demo');
 
-      // "Entregado" lo marca solo el repartidor.
+      // "Recogido" (en camino) y "Entregado" los marca solo el repartidor.
+      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.enCamino), isNotNull);
       expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.entregado), isNotNull);
-      expect(orderById(id).status, OrderStatus.enCamino);
-      expect(BusinessPanel.nextStatuses(OrderStatus.enCamino), [OrderStatus.cancelado]);
+      expect(orderById(id).status, OrderStatus.listo);
+      expect(BusinessPanel.nextStatuses(OrderStatus.listo), [OrderStatus.cancelado]);
+      expect(BusinessPanel.nextStatuses(OrderStatus.enCamino), isEmpty);
     });
 
-    test('elige al repartidor aprobado con menos pedidos en camino', () async {
+    test('elige al repartidor aprobado con menos pedidos pendientes', () async {
       // Luis (r2) se aprueba: Carlos ya lleva QX-1042, así que le toca a Luis.
       await state.partners.approve('r2');
       final id = await placeDemoOrder();
 
-      await fogon.changeOrderStatus(orderById(id), OrderStatus.enCamino);
+      await fogon.changeOrderStatus(orderById(id), OrderStatus.listo);
       expect(orderById(id).courierName, 'Luis Demo');
     });
 
-    test('sin repartidores aprobados no sale "en camino"', () async {
+    test('sin repartidores aprobados el pedido no pasa a "listo"', () async {
       final id = await placeDemoOrder();
       await state.partners.suspend('r1');
 
-      final error = await fogon.changeOrderStatus(orderById(id), OrderStatus.enCamino);
+      final error = await fogon.changeOrderStatus(orderById(id), OrderStatus.listo);
       expect(error, 'No hay repartidores disponibles por ahora');
       expect(orderById(id).status, OrderStatus.enPreparacion);
     });
 
-    test('se puede cancelar; entregado y cancelado son finales', () async {
+    test('se puede cancelar antes de que lo recojan, no después', () async {
       final id = await placeDemoOrder();
+      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.listo), isNull);
       expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.cancelado), isNull);
-      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.enCamino), isNotNull);
+      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.listo), isNotNull);
+
+      // QX-1042 ya va en camino: no se puede cancelar.
+      expect(await fogon.changeOrderStatus(orderById('QX-1042'), OrderStatus.cancelado), isNotNull);
       expect(BusinessPanel.nextStatuses(OrderStatus.entregado), isEmpty);
       expect(BusinessPanel.nextStatuses(OrderStatus.cancelado), isEmpty);
     });
 
     test('el cliente ve el nuevo estado al volver a entrar', () async {
       final id = await placeDemoOrder();
-      await fogon.changeOrderStatus(orderById(id), OrderStatus.enCamino);
+      await fogon.changeOrderStatus(orderById(id), OrderStatus.listo);
 
       await state.session.login('demo@quillaexpress.test', 'demo123');
       final order = state.session.currentUserOrders.firstWhere((order) => order.id == id);
-      expect(order.status, OrderStatus.enCamino);
+      expect(order.status, OrderStatus.listo);
     });
 
-    test('pedidos activos: solo en preparación o en camino', () async {
-      await placeDemoOrder();
-      expect(fogon.activeOrders.map((order) => order.status),
-          everyElement(isIn([OrderStatus.enPreparacion, OrderStatus.enCamino])));
-      expect(fogon.activeOrders.length, 2); // QX-1042 en camino y el nuevo
+    test('pedidos por preparar: solo los que están en preparación', () async {
+      final id = await placeDemoOrder();
+      expect(fogon.activeOrders.map((order) => order.id), [id]);
+    });
+
+    test('cada cambio queda en el historial con su hora', () async {
+      final id = await placeDemoOrder();
+      await fogon.changeOrderStatus(orderById(id), OrderStatus.listo);
+      expect(orderById(id).history.map((change) => change.status), [OrderStatus.enPreparacion, OrderStatus.listo]);
+
+      // El pedido de ejemplo trae su línea de tiempo completa.
+      final sample = orderById('QX-1042');
+      expect(sample.history.map((change) => change.status),
+          [OrderStatus.enPreparacion, OrderStatus.listo, OrderStatus.enCamino]);
+      expect(sample.history.map((change) => change.changedAt),
+          ['2026-10-03 12:00:00', '2026-10-03 12:15:00', '2026-10-03 12:25:00']);
     });
   });
 
@@ -269,16 +286,16 @@ void main() {
       expect(find.byTooltip('Borrar Sopa de Chayo'), findsNothing);
     });
 
-    testWidgets('enviar un pedido asigna repartidor y lo muestra', (tester) async {
+    testWidgets('"Pedido listo" asigna repartidor y lo muestra', (tester) async {
       final id = await placeDemoOrder();
       await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const BusinessPanelScreen());
 
-      await tester.tap(find.text('Enviar con repartidor'));
+      await tester.tap(find.text('Pedido listo'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Pedido $id en camino con Carlos Demo.'), findsOneWidget);
-      // QX-1042 y el nuevo; "Entregado" lo marca el repartidor.
-      expect(find.text('Repartidor: Carlos Demo (marca la entrega desde su panel)'), findsNWidgets(2));
+      expect(find.text('Pedido $id listo. Carlos Demo pasará a recogerlo.'), findsOneWidget);
+      expect(find.text('Repartidor: Carlos Demo (pasará a recogerlo)'), findsOneWidget);
+      expect(find.text('Repartidor: Carlos Demo (lo está llevando)'), findsOneWidget); // QX-1042
       expect(find.text('Marcar entregado'), findsNothing);
     });
   });

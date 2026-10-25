@@ -216,20 +216,33 @@ class SampleDataLoader {
       'paid_at': createdAt,
     });
 
-    // Estado de ejemplo, pasando por los cambios permitidos.
+    // Estado de ejemplo, pasando por los cambios permitidos. Cada cambio
+    // queda en el historial (trigger) con la hora actual; luego se le pone una
+    // hora coherente con la fecha del pedido (minutos después de crearlo).
     final courierId = DbIds.parse(MockData.sampleCourierId, 'r');
-    Future<void> set(Map<String, Object?> values) =>
-        txn.update('orders', values, where: 'id = ?', whereArgs: [id]);
-    switch (order.status) {
-      case OrderStatus.enPreparacion:
-        break;
-      case OrderStatus.enCamino:
-        await set({'status': orderStatusToDb(OrderStatus.enCamino), 'courier_id': courierId});
-      case OrderStatus.entregado:
-        await set({'status': orderStatusToDb(OrderStatus.enCamino), 'courier_id': courierId});
-        await set({'status': orderStatusToDb(OrderStatus.entregado)});
-      case OrderStatus.cancelado:
-        await set({'status': orderStatusToDb(OrderStatus.cancelado)});
+    final steps = switch (order.status) {
+      OrderStatus.enPreparacion => const <(OrderStatus, int)>[],
+      OrderStatus.listo => const [(OrderStatus.listo, 15)],
+      OrderStatus.enCamino => const [(OrderStatus.listo, 15), (OrderStatus.enCamino, 25)],
+      OrderStatus.entregado => const [
+          (OrderStatus.listo, 15),
+          (OrderStatus.enCamino, 25),
+          (OrderStatus.entregado, 45),
+        ],
+      OrderStatus.cancelado => const [(OrderStatus.cancelado, 10)],
+    };
+    for (final (status, minutes) in steps) {
+      await txn.update(
+        'orders',
+        {'status': orderStatusToDb(status), if (status == OrderStatus.listo) 'courier_id': courierId},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await txn.rawUpdate(
+        "UPDATE order_status_history SET changed_at = datetime(?, '+$minutes minutes') "
+        'WHERE order_id = ? AND status = ?',
+        [createdAt, id, orderStatusToDb(status)],
+      );
     }
   }
 }

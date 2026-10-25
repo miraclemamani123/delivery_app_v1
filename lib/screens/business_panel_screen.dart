@@ -194,9 +194,11 @@ class _ReceivedOrderCard extends StatelessWidget {
             if (order.courierName != null)
               _Detail(
                 icon: Icons.delivery_dining,
-                text: order.status == OrderStatus.enCamino
-                    ? 'Repartidor: ${order.courierName} (marca la entrega desde su panel)'
-                    : 'Repartidor: ${order.courierName}',
+                text: switch (order.status) {
+                  OrderStatus.listo => 'Repartidor: ${order.courierName} (pasará a recogerlo)',
+                  OrderStatus.enCamino => 'Repartidor: ${order.courierName} (lo está llevando)',
+                  _ => 'Repartidor: ${order.courierName}',
+                },
               ),
             const SizedBox(height: 8),
             Align(
@@ -230,18 +232,18 @@ class _ReceivedOrderCard extends StatelessWidget {
   Widget _actionButton(BuildContext context, OrderStatus next) {
     final errorColor = Theme.of(context).colorScheme.error;
     return switch (next) {
-      OrderStatus.enCamino => ElevatedButton.icon(
+      OrderStatus.listo => ElevatedButton.icon(
           onPressed: () => _change(context, next),
-          icon: const Icon(Icons.delivery_dining),
-          label: const Text('Enviar con repartidor'),
+          icon: const Icon(Icons.takeout_dining),
+          label: const Text('Pedido listo'),
         ),
       OrderStatus.cancelado => TextButton(
           onPressed: () => _cancel(context),
           style: TextButton.styleFrom(foregroundColor: errorColor),
           child: const Text('Cancelar pedido'),
         ),
-      // "Entregado" lo marca el repartidor desde su panel.
-      OrderStatus.enPreparacion || OrderStatus.entregado => const SizedBox.shrink(),
+      // "Recogido" y "Entregado" los marca el repartidor desde su panel.
+      OrderStatus.enPreparacion || OrderStatus.enCamino || OrderStatus.entregado => const SizedBox.shrink(),
     };
   }
 
@@ -267,9 +269,9 @@ class _ReceivedOrderCard extends StatelessWidget {
     String message;
     if (error != null) {
       message = error;
-    } else if (next == OrderStatus.enCamino) {
+    } else if (next == OrderStatus.listo) {
       final courier = panel.orders.firstWhere((o) => o.id == order.id).courierName;
-      message = 'Pedido ${order.id} en camino con $courier.';
+      message = 'Pedido ${order.id} listo. $courier pasará a recogerlo.';
     } else {
       message = 'Pedido ${order.id}: ${next.label.toLowerCase()}.';
     }

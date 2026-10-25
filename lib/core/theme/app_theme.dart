@@ -22,6 +22,7 @@ class AppColors {
   static const Color statusRejected = Color(0xFFB71C1C);
   static const Color statusSuspended = Color(0xFF455A64);
   static const Color statusPreparing = Color(0xFF1565C0);
+  static const Color statusReady = Color(0xFF6A1B9A); // 9.4:1 sobre blanco
   static const Color statusOnTheWay = secondaryText;
 }
 
@@ -43,6 +44,7 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
   final StatusStyle rejected;
   final StatusStyle suspended;
   final StatusStyle preparing;
+  final StatusStyle ready;
   final StatusStyle onTheWay;
   final StatusStyle delivered;
   final StatusStyle cancelled;
@@ -53,6 +55,7 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
     required this.rejected,
     required this.suspended,
     required this.preparing,
+    required this.ready,
     required this.onTheWay,
     required this.delivered,
     required this.cancelled,
@@ -64,6 +67,7 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
     rejected: StatusStyle(AppColors.statusRejected, Icons.cancel_outlined),
     suspended: StatusStyle(AppColors.statusSuspended, Icons.block),
     preparing: StatusStyle(AppColors.statusPreparing, Icons.restaurant),
+    ready: StatusStyle(AppColors.statusReady, Icons.takeout_dining),
     onTheWay: StatusStyle(AppColors.statusOnTheWay, Icons.delivery_dining),
     delivered: StatusStyle(AppColors.statusApproved, Icons.check_circle_outline),
     cancelled: StatusStyle(AppColors.statusRejected, Icons.cancel_outlined),
@@ -81,6 +85,7 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
 
   StatusStyle forOrder(OrderStatus status) => switch (status) {
         OrderStatus.enPreparacion => preparing,
+        OrderStatus.listo => ready,
         OrderStatus.enCamino => onTheWay,
         OrderStatus.entregado => delivered,
         OrderStatus.cancelado => cancelled,
@@ -93,6 +98,7 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
     StatusStyle? rejected,
     StatusStyle? suspended,
     StatusStyle? preparing,
+    StatusStyle? ready,
     StatusStyle? onTheWay,
     StatusStyle? delivered,
     StatusStyle? cancelled,
@@ -103,6 +109,7 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
       rejected: rejected ?? this.rejected,
       suspended: suspended ?? this.suspended,
       preparing: preparing ?? this.preparing,
+      ready: ready ?? this.ready,
       onTheWay: onTheWay ?? this.onTheWay,
       delivered: delivered ?? this.delivered,
       cancelled: cancelled ?? this.cancelled,

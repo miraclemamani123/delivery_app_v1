@@ -85,19 +85,20 @@ class OrdersDao {
   Future<List<Order>> ordersOfBusiness(String ownerEmail) =>
       _orders('o.business_id = $_ownBusiness', [ownerEmail]);
 
-  /// Cambia el estado de un pedido del negocio del dueño. Al pasar a
-  /// "en camino" se asigna automáticamente el repartidor aprobado con menos
-  /// pedidos en camino (si empatan, el más antiguo).
+  /// Cambia el estado de un pedido del negocio del dueño. Al marcarlo
+  /// "listo" se asigna automáticamente el repartidor aprobado con menos
+  /// pedidos pendientes (listos o en camino); si empatan, el más antiguo.
   /// Devuelve null, o un mensaje si no se pudo. Los triggers revisan que el
   /// cambio esté permitido (si no, lanza DatabaseException).
   Future<String?> changeStatus(String ownerEmail, String orderId, OrderStatus status) {
     final id = DbIds.parse(orderId, 'QX-');
     return _db.transaction((txn) async {
       final values = <String, Object?>{'status': orderStatusToDb(status)};
-      if (status == OrderStatus.enCamino) {
+      if (status == OrderStatus.listo) {
         final couriers = await txn.rawQuery(
           "SELECT r.id FROM couriers r WHERE r.status = 'aprobado' "
-          "ORDER BY (SELECT COUNT(*) FROM orders o WHERE o.courier_id = r.id AND o.status = 'en_camino'), r.id "
+          'ORDER BY (SELECT COUNT(*) FROM orders o WHERE o.courier_id = r.id '
+          "AND o.status IN ('listo', 'en_camino')), r.id "
           'LIMIT 1',
         );
         if (couriers.isEmpty) return 'No hay repartidores disponibles por ahora';
@@ -120,16 +121,33 @@ class OrdersDao {
   Future<List<Order>> ordersOfCourier(String courierEmail) =>
       _orders('o.courier_id = $_ownCourier', [courierEmail]);
 
+  /// El repartidor recogió en el negocio un pedido suyo que estaba listo:
+  /// pasa a "en camino". Devuelve null, o un mensaje si no se pudo.
+  Future<String?> markPickedUp(String courierEmail, String orderId) async {
+    final updated = await _courierUpdate(courierEmail, orderId, from: OrderStatus.listo, to: OrderStatus.enCamino);
+    return updated ? null : 'Este pedido ya no está esperando que lo recojas';
+  }
+
   /// El repartidor marca como entregado un pedido suyo que está en camino.
   /// Devuelve null, o un mensaje si no se pudo.
   Future<String?> markDelivered(String courierEmail, String orderId) async {
+    final updated = await _courierUpdate(courierEmail, orderId, from: OrderStatus.enCamino, to: OrderStatus.entregado);
+    return updated ? null : 'Este pedido ya no está en camino contigo';
+  }
+
+  Future<bool> _courierUpdate(
+    String courierEmail,
+    String orderId, {
+    required OrderStatus from,
+    required OrderStatus to,
+  }) async {
     final updated = await _db.update(
       'orders',
-      {'status': orderStatusToDb(OrderStatus.entregado)},
-      where: "id = ? AND status = 'en_camino' AND courier_id = $_ownCourier",
-      whereArgs: [DbIds.parse(orderId, 'QX-'), courierEmail],
+      {'status': orderStatusToDb(to)},
+      where: 'id = ? AND status = ? AND courier_id = $_ownCourier',
+      whereArgs: [DbIds.parse(orderId, 'QX-'), orderStatusToDb(from), courierEmail],
     );
-    return updated == 1 ? null : 'Este pedido ya no está en camino contigo';
+    return updated == 1;
   }
 
   Future<List<Order>> _orders(String where, List<Object?> args) async {
@@ -159,6 +177,20 @@ class OrdersDao {
       itemsByOrder.putIfAbsent(item['order_id'], () => []).add('${item['quantity']} x ${item['product_name']}');
     }
 
+    final historyRows = await _db.query(
+      'order_status_history',
+      where: 'order_id IN (${List.filled(ids.length, '?').join(', ')})',
+      whereArgs: ids,
+      orderBy: 'changed_at, id',
+    );
+    final historyByOrder = <Object?, List<OrderStatusChange>>{};
+    for (final change in historyRows) {
+      historyByOrder.putIfAbsent(change['order_id'], () => []).add((
+        status: orderStatusFromDb(change['status'] as String),
+        changedAt: change['changed_at'] as String,
+      ));
+    }
+
     return [
       for (final row in rows)
         Order(
@@ -179,6 +211,7 @@ class OrdersDao {
           customerName: row['customer_name'] as String?,
           courierName: row['courier_name'] as String?,
           businessAddress: row['business_address'] as String?,
+          history: historyByOrder[row['id']] ?? const [],
         ),
     ];
   }

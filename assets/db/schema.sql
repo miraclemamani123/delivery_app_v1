@@ -148,13 +148,13 @@ CREATE TABLE orders (
   customer_user_id      INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
   -- Un pedido pertenece a UN solo negocio.
   business_id           INTEGER NOT NULL REFERENCES businesses (id) ON DELETE RESTRICT,
-  -- Puede quedar sin asignar mientras se prepara.
+  -- Sin asignar mientras se prepara; se asigna cuando el negocio lo marca "listo".
   courier_id            INTEGER REFERENCES couriers (id) ON DELETE RESTRICT,
   -- Copia del nombre al momento de la compra (el historial no cambia si el
   -- negocio se renombra).
   business_name         TEXT NOT NULL,
   status                TEXT NOT NULL DEFAULT 'en_preparacion'
-                        CHECK (status IN ('en_preparacion', 'en_camino', 'entregado', 'cancelado')),
+                        CHECK (status IN ('en_preparacion', 'listo', 'en_camino', 'entregado', 'cancelado')),
   delivery_address      TEXT NOT NULL CHECK (length(trim(delivery_address)) > 0),
   delivery_reference    TEXT NOT NULL CHECK (length(trim(delivery_reference)) > 0),
   subtotal_cents        INTEGER NOT NULL CHECK (subtotal_cents > 0),
@@ -165,7 +165,7 @@ CREATE TABLE orders (
   created_at            TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
                         CHECK (created_at = datetime(created_at)),
   CHECK (total_cents = subtotal_cents + delivery_fee_cents),
-  -- Para salir "en camino" o "entregado" alguien tiene que llevarlo.
+  -- Desde "listo" (esperando repartidor) en adelante, alguien tiene que llevarlo.
   CHECK (courier_id IS NOT NULL OR status IN ('en_preparacion', 'cancelado'))
 );
 
@@ -211,6 +211,19 @@ CREATE TABLE payments (
            ELSE cash_given_cents IS NULL AND change_cents IS NULL
          END)
 );
+
+-- Historial de estados de cada pedido, con su hora. Lo llenan los triggers
+-- trg_orders_history_*: la app nunca lo escribe. Sirve para la línea de tiempo.
+CREATE TABLE order_status_history (
+  id         INTEGER PRIMARY KEY,
+  order_id   INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+  status     TEXT NOT NULL
+             CHECK (status IN ('en_preparacion', 'listo', 'en_camino', 'entregado', 'cancelado')),
+  changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+             CHECK (changed_at = datetime(changed_at))
+);
+
+CREATE INDEX idx_order_status_history_order ON order_status_history (order_id, changed_at);
 
 -- ===================================================================
 -- Triggers: reglas que un CHECK no puede revisar (miran otras tablas)
@@ -322,13 +335,16 @@ BEGIN
   SELECT RAISE(ABORT, 'Los datos de un pedido confirmado no se modifican');
 END;
 
--- en_preparacion → en_camino o cancelado; en_camino → entregado o cancelado.
+-- en_preparacion → listo (el negocio; se asigna repartidor) o cancelado;
+-- listo → en_camino (el repartidor lo recogió) o cancelado;
+-- en_camino → entregado. Una vez recogido ya no se cancela.
 -- Entregado y cancelado son finales.
 CREATE TRIGGER trg_orders_status_change
 BEFORE UPDATE OF status ON orders
 WHEN NEW.status IS NOT OLD.status
- AND NOT ((OLD.status = 'en_preparacion' AND NEW.status IN ('en_camino', 'cancelado'))
-       OR (OLD.status = 'en_camino' AND NEW.status IN ('entregado', 'cancelado')))
+ AND NOT ((OLD.status = 'en_preparacion' AND NEW.status IN ('listo', 'cancelado'))
+       OR (OLD.status = 'listo' AND NEW.status IN ('en_camino', 'cancelado'))
+       OR (OLD.status = 'en_camino' AND NEW.status = 'entregado'))
 BEGIN
   SELECT RAISE(ABORT, 'Cambio de estado no permitido para este pedido');
 END;
@@ -340,6 +356,21 @@ WHEN NEW.courier_id IS NOT NULL AND NEW.courier_id IS NOT OLD.courier_id
  AND (SELECT status FROM couriers WHERE id = NEW.courier_id) IS NOT 'aprobado'
 BEGIN
   SELECT RAISE(ABORT, 'Solo se puede asignar un repartidor aprobado');
+END;
+
+-- Cada cambio de estado queda en el historial con su hora.
+CREATE TRIGGER trg_orders_history_insert
+AFTER INSERT ON orders
+BEGIN
+  INSERT INTO order_status_history (order_id, status, changed_at)
+  VALUES (NEW.id, NEW.status, NEW.created_at);
+END;
+
+CREATE TRIGGER trg_orders_history_update
+AFTER UPDATE OF status ON orders
+WHEN NEW.status IS NOT OLD.status
+BEGIN
+  INSERT INTO order_status_history (order_id, status) VALUES (NEW.id, NEW.status);
 END;
 
 -- ---------- Detalle del pedido ----------
@@ -412,5 +443,6 @@ BEGIN
   SELECT RAISE(ABORT, 'Un pago registrado no se modifica');
 END;
 
--- Versión del esquema (para futuras migraciones).
-PRAGMA user_version = 1;
+-- Versión del esquema. La 2 agregó el estado "listo" y el historial de
+-- estados; las bases de la versión 1 se actualizan con assets/db/migrations/v2.sql.
+PRAGMA user_version = 2;

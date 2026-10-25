@@ -23,6 +23,7 @@ Future<AppDatabase> openTestDatabase({String path = inMemoryDatabasePath}) {
     path: path,
     factory: databaseFactoryFfiNoIsolate,
     schemaSql: _schemaSql,
+    loadMigration: (version) async => File('assets/db/migrations/v$version.sql').readAsStringSync(),
     hasher: testHasher,
   );
 }

@@ -1,7 +1,12 @@
 // lib/models/order.dart
 
+/// Estados del pedido:
+/// en preparación → listo para recoger (el negocio; se asigna repartidor)
+/// → en camino (el repartidor lo recogió) → entregado (el repartidor).
+/// El negocio puede cancelar solo antes de que lo recojan.
 enum OrderStatus {
   enPreparacion('En preparación'),
+  listo('Listo para recoger'),
   enCamino('En camino'),
   entregado('Entregado'),
   cancelado('Cancelado');
@@ -21,6 +26,9 @@ enum PaymentMethod {
 
   const PaymentMethod(this.label);
 }
+
+/// Un cambio de estado del pedido y su hora ('2026-10-03 12:15:00').
+typedef OrderStatusChange = ({OrderStatus status, String changedAt});
 
 /// Un pedido, guardado en las tablas orders, order_items y payments.
 /// Nunca guarda datos de tarjeta.
@@ -44,6 +52,10 @@ class Order {
   final String? courierName; // null mientras no tiene repartidor
   final String? businessAddress; // dónde recoge el repartidor
 
+  /// Historial de estados, del más antiguo al más reciente (tabla
+  /// order_status_history), para la línea de tiempo.
+  final List<OrderStatusChange> history;
+
   const Order({
     required this.id,
     required this.businessName,
@@ -59,5 +71,6 @@ class Order {
     this.customerName,
     this.courierName,
     this.businessAddress,
+    this.history = const [],
   });
 }

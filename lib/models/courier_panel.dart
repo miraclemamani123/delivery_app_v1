@@ -29,13 +29,19 @@ class CourierPanel extends ChangeNotifier {
   /// Solo un repartidor aprobado usa el panel.
   bool get isApproved => courier?.status == ApplicationStatus.aprobado;
 
-  /// Entregas pendientes: pedidos en camino con este repartidor.
+  /// Por recoger: listos en el negocio, esperando a este repartidor.
+  List<Order> get toPickUp =>
+      [for (final order in _assigned) if (order.status == OrderStatus.listo) order];
+
+  /// En camino: ya los recogió y falta entregarlos.
   List<Order> get activeDeliveries =>
       [for (final order in _assigned) if (order.status == OrderStatus.enCamino) order];
 
   /// Entregados o cancelados, el más reciente primero.
-  List<Order> get history =>
-      [for (final order in _assigned) if (order.status != OrderStatus.enCamino) order];
+  List<Order> get history => [
+        for (final order in _assigned)
+          if (order.status == OrderStatus.entregado || order.status == OrderStatus.cancelado) order,
+      ];
 
   Future<void> loadOrders() async {
     _assigned = await _orders.ordersOfCourier(courierEmail);
@@ -47,12 +53,23 @@ class CourierPanel extends ChangeNotifier {
   static double? amountToCollect(Order order) =>
       order.paymentMethod == PaymentMethod.efectivo ? order.total : null;
 
+  /// Lo recogió en el negocio: pasa a "en camino".
   /// Devuelve null si se marcó, o un mensaje de error.
-  Future<String?> markDelivered(Order order) async {
+  Future<String?> markPickedUp(Order order) {
+    if (order.status != OrderStatus.listo) return Future.value('Este pedido ya no está esperando que lo recojas');
+    return _run(() => _orders.markPickedUp(courierEmail, order.id));
+  }
+
+  /// Devuelve null si se marcó, o un mensaje de error.
+  Future<String?> markDelivered(Order order) {
+    if (order.status != OrderStatus.enCamino) return Future.value('Este pedido ya no está en camino');
+    return _run(() => _orders.markDelivered(courierEmail, order.id));
+  }
+
+  Future<String?> _run(Future<String?> Function() change) async {
     if (!isApproved) return 'Tu cuenta de repartidor no está activa';
-    if (order.status != OrderStatus.enCamino) return 'Este pedido ya no está en camino';
     try {
-      final error = await _orders.markDelivered(courierEmail, order.id);
+      final error = await change();
       if (error != null) return error;
     } on DatabaseException catch (error) {
       return DbErrors.message(error);

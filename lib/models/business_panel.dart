@@ -41,11 +41,9 @@ class BusinessPanel extends ChangeNotifier {
   /// Pedidos recibidos, el más reciente primero.
   List<Order> get orders => List.unmodifiable(_receivedOrders);
 
-  /// Pedidos que todavía hay que atender (en preparación o en camino).
-  List<Order> get activeOrders => [
-        for (final order in _receivedOrders)
-          if (order.status == OrderStatus.enPreparacion || order.status == OrderStatus.enCamino) order,
-      ];
+  /// Pedidos por preparar: los que el negocio tiene que atender ya.
+  List<Order> get activeOrders =>
+      [for (final order in _receivedOrders) if (order.status == OrderStatus.enPreparacion) order];
 
   Future<void> loadOrders() async {
     _receivedOrders = await _orders.ordersOfBusiness(ownerEmail);
@@ -95,15 +93,15 @@ class BusinessPanel extends ChangeNotifier {
   }
 
   // ---------- Pedidos ----------
-  // en preparación → en camino (se asigna repartidor) o cancelado;
-  // en camino → cancelado. "Entregado" lo marca solo el repartidor
-  // (CourierPanel).
+  // en preparación → listo (se asigna repartidor) o cancelado;
+  // listo → cancelado (mientras no lo recojan). "Recogido" y "Entregado" los
+  // marca solo el repartidor (CourierPanel).
 
   /// Siguientes estados que puede elegir el negocio, para mostrar los botones.
   static List<OrderStatus> nextStatuses(OrderStatus status) => switch (status) {
-        OrderStatus.enPreparacion => const [OrderStatus.enCamino, OrderStatus.cancelado],
-        OrderStatus.enCamino => const [OrderStatus.cancelado],
-        OrderStatus.entregado || OrderStatus.cancelado => const [],
+        OrderStatus.enPreparacion => const [OrderStatus.listo, OrderStatus.cancelado],
+        OrderStatus.listo => const [OrderStatus.cancelado],
+        OrderStatus.enCamino || OrderStatus.entregado || OrderStatus.cancelado => const [],
       };
 
   /// Devuelve null si se cambió, o un mensaje de error.

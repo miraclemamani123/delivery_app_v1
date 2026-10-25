@@ -1,6 +1,7 @@
 // test/courier_panel_test.dart
 //
-// Panel del repartidor: ve los pedidos que le asignaron y marca "Entregado".
+// Panel del repartidor: recoge en el negocio los pedidos listos que le
+// asignaron ("Recogido" → en camino) y los entrega ("Entregado").
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,8 +29,9 @@ void main() {
   });
   tearDown(() => state.database.close());
 
-  /// Pedido del Usuario Demo al Fogón, enviado por el negocio (se asigna solo).
-  Future<String> dispatchedOrder({PaymentMethod method = PaymentMethod.efectivo}) async {
+  /// Pedido del Usuario Demo al Fogón, que el negocio marca "listo"
+  /// (el repartidor se asigna solo).
+  Future<String> readyOrder({PaymentMethod method = PaymentMethod.efectivo}) async {
     await state.session.login('demo@quillaexpress.test', 'demo123');
     final business = state.partners.approvedBusinesses.firstWhere((b) => b.id == 'b1');
     state.cart.add(business.products.first, business, quantity: 2); // 36.00 + 4.00
@@ -45,15 +47,17 @@ void main() {
 
     await fogon.loadOrders();
     final order = fogon.orders.firstWhere((o) => o.id == placed.order!.id);
-    expect(await fogon.changeOrderStatus(order, OrderStatus.enCamino), isNull);
+    expect(await fogon.changeOrderStatus(order, OrderStatus.listo), isNull);
     await carlos.loadOrders();
     return order.id;
   }
 
-  Order deliveryById(String id) => [...carlos.activeDeliveries, ...carlos.history].firstWhere((o) => o.id == id);
+  Order byId(String id) =>
+      [...carlos.toPickUp, ...carlos.activeDeliveries, ...carlos.history].firstWhere((o) => o.id == id);
 
-  test('ve sus entregas en camino y su historial', () {
+  test('ve lo que tiene por recoger, en camino y su historial', () async {
     expect(carlos.isApproved, isTrue);
+    expect(carlos.toPickUp, isEmpty);
     expect(carlos.activeDeliveries.map((order) => order.id), ['QX-1042']);
     expect(carlos.history.map((order) => order.id), ['QX-1038']);
 
@@ -61,15 +65,28 @@ void main() {
     expect(delivery.businessName, 'Restaurante El Fogón Quillabambino');
     expect(delivery.businessAddress, 'Jr. Espinar 245, Quillabamba');
     expect(delivery.customerName, 'Usuario Demo');
+
+    final id = await readyOrder();
+    expect(carlos.toPickUp.map((order) => order.id), [id]);
   });
 
-  test('un pedido enviado por el negocio le aparece y lo marca entregado', () async {
-    final id = await dispatchedOrder();
+  test('recoger y entregar: listo → en camino → entregado', () async {
+    final id = await readyOrder();
+
+    expect(await carlos.markDelivered(byId(id)), isNotNull, reason: 'primero hay que recogerlo');
+    expect(await carlos.markPickedUp(byId(id)), isNull);
+    expect(byId(id).status, OrderStatus.enCamino);
     expect(carlos.activeDeliveries.map((order) => order.id), contains(id));
 
-    expect(await carlos.markDelivered(deliveryById(id)), isNull);
-    expect(deliveryById(id).status, OrderStatus.entregado);
+    expect(await carlos.markDelivered(byId(id)), isNull);
+    expect(byId(id).status, OrderStatus.entregado);
     expect(carlos.history.first.id, id);
+    expect(byId(id).history.map((change) => change.status), [
+      OrderStatus.enPreparacion,
+      OrderStatus.listo,
+      OrderStatus.enCamino,
+      OrderStatus.entregado,
+    ]);
 
     // El negocio y el cliente ven el nuevo estado.
     await fogon.loadOrders();
@@ -78,13 +95,22 @@ void main() {
     expect(state.session.currentUserOrders.firstWhere((o) => o.id == id).status, OrderStatus.entregado);
   });
 
-  test('en efectivo muestra cuánto cobrar; con Yape no cobra nada', () async {
-    final cash = await dispatchedOrder();
-    expect(CourierPanel.amountToCollect(deliveryById(cash)), 40.00);
-    expect(deliveryById(cash).changeDue, 10.00);
+  test('una vez recogido, el negocio ya no puede cancelarlo', () async {
+    final id = await readyOrder();
+    await carlos.markPickedUp(byId(id));
+    await fogon.loadOrders();
 
-    final yape = await dispatchedOrder(method: PaymentMethod.yapePlin);
-    expect(CourierPanel.amountToCollect(deliveryById(yape)), isNull);
+    final error = await fogon.changeOrderStatus(fogon.orders.firstWhere((o) => o.id == id), OrderStatus.cancelado);
+    expect(error, isNotNull);
+  });
+
+  test('en efectivo muestra cuánto cobrar; con Yape no cobra nada', () async {
+    final cash = await readyOrder();
+    expect(CourierPanel.amountToCollect(byId(cash)), 40.00);
+    expect(byId(cash).changeDue, 10.00);
+
+    final yape = await readyOrder(method: PaymentMethod.yapePlin);
+    expect(CourierPanel.amountToCollect(byId(yape)), isNull);
   });
 
   test('no puede marcar pedidos de otro repartidor', () async {
@@ -94,21 +120,20 @@ void main() {
     expect(luis.activeDeliveries, isEmpty);
 
     // Intenta marcar QX-1042, que es de Carlos.
-    final notMine = carlos.activeDeliveries.single;
-    expect(await luis.markDelivered(notMine), 'Este pedido ya no está en camino contigo');
+    expect(await luis.markDelivered(carlos.activeDeliveries.single), 'Este pedido ya no está en camino contigo');
     await carlos.loadOrders();
     expect(carlos.activeDeliveries.single.status, OrderStatus.enCamino);
   });
 
-  test('un pedido cancelado por el negocio pasa al historial', () async {
-    final id = await dispatchedOrder();
+  test('un pedido cancelado antes de recogerlo pasa al historial', () async {
+    final id = await readyOrder();
     await fogon.loadOrders();
     await fogon.changeOrderStatus(fogon.orders.firstWhere((o) => o.id == id), OrderStatus.cancelado);
     await carlos.loadOrders();
 
-    expect(carlos.activeDeliveries.map((order) => order.id), isNot(contains(id)));
-    expect(deliveryById(id).status, OrderStatus.cancelado);
-    expect(await carlos.markDelivered(deliveryById(id)), isNotNull);
+    expect(carlos.toPickUp, isEmpty);
+    expect(byId(id).status, OrderStatus.cancelado);
+    expect(await carlos.markPickedUp(byId(id)), isNotNull);
   });
 
   test('un repartidor pendiente o suspendido no usa el panel', () async {
@@ -133,12 +158,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> confirm(WidgetTester tester, String button, String answer) async {
+      await tester.tap(find.text(button).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(answer));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('"Mi solicitud" de un repartidor aprobado abre sus entregas', (tester) async {
       await openAs(tester, 'carlos@quillaexpress.test', 'demo123', const PartnerStatusScreen());
       await tester.tap(find.text('Ver mis entregas'));
       await tester.pumpAndSettle();
-
       expect(find.byType(CourierPanelScreen), findsOneWidget);
+
+      await tester.tap(find.text('En camino'));
+      await tester.pumpAndSettle();
       expect(find.text('Pedido QX-1042'), findsOneWidget);
       expect(find.text('Recoge en Restaurante El Fogón Quillabambino'), findsOneWidget);
       expect(find.text('Ya pagado (Yape / Plin). No cobres nada.'), findsOneWidget);
@@ -154,24 +188,28 @@ void main() {
       expect(find.text('Acceso restringido'), findsWidgets);
     });
 
-    testWidgets('marcar entregado pide confirmación y lo pasa al historial', (tester) async {
-      final id = await dispatchedOrder();
+    testWidgets('recoger y entregar desde la pantalla, con confirmación', (tester) async {
+      final id = await readyOrder();
       await openAs(tester, 'carlos@quillaexpress.test', 'demo123', const CourierPanelScreen());
+
+      // Por recoger
+      expect(find.text('Pedido $id'), findsOneWidget);
       expect(find.text('Cobrar S/ 40.00 en efectivo · llevar vuelto S/ 10.00'), findsOneWidget);
+      await confirm(tester, 'Marcar recogido', 'Sí, lo recogí');
+      expect(find.text('Pedido $id recogido. Ahora va en camino.'), findsOneWidget);
+      expect(find.text('Pedido $id'), findsNothing);
 
-      await tester.tap(find.text('Marcar entregado').first); // el más reciente primero
+      // En camino
+      await tester.tap(find.text('En camino'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sí, entregado'));
-      await tester.pumpAndSettle();
-
+      await confirm(tester, 'Marcar entregado', 'Sí, entregado'); // el más reciente primero
       expect(find.text('Pedido $id entregado. ¡Buen trabajo!'), findsOneWidget);
-      expect(find.text('Pedido $id'), findsNothing); // ya no está en "En camino"
+
+      // Historial: el pago se cuenta en pasado.
       await tester.tap(find.text('Historial'));
       await tester.pumpAndSettle();
       expect(find.text('Pedido $id'), findsOneWidget);
-      // En el historial el pago se cuenta en pasado.
       expect(find.text('Cobrado S/ 40.00 en efectivo · vuelto S/ 10.00'), findsOneWidget);
-      expect(find.textContaining('Cobrar S/'), findsNothing);
     });
   });
 }

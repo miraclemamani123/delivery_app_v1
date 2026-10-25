@@ -77,7 +77,7 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
     return ListenableBuilder(
       listenable: _panel,
       builder: (context, _) => DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Mis entregas'),
@@ -87,15 +87,8 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
               unselectedLabelColor: onPrimary.withValues(alpha: 0.92),
               indicatorColor: onPrimary,
               tabs: [
-                Tab(
-                  icon: const Icon(Icons.delivery_dining),
-                  child: Badge(
-                    isLabelVisible: _panel.activeDeliveries.isNotEmpty,
-                    label: Text('${_panel.activeDeliveries.length}'),
-                    offset: const Offset(14, -4),
-                    child: const Text('En camino'),
-                  ),
-                ),
+                _CountTab(icon: Icons.storefront, text: 'Por recoger', count: _panel.toPickUp.length),
+                _CountTab(icon: Icons.delivery_dining, text: 'En camino', count: _panel.activeDeliveries.length),
                 const Tab(icon: Icon(Icons.history), text: 'Historial'),
               ],
             ),
@@ -104,9 +97,14 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
             children: [
               _DeliveriesList(
                 panel: _panel,
-                orders: _panel.activeDeliveries,
-                emptyText: 'No tienes entregas por ahora. Cuando un negocio envíe un pedido, '
+                orders: _panel.toPickUp,
+                emptyText: 'Nada por recoger. Cuando un negocio marque un pedido como listo, '
                     'te aparecerá aquí.',
+              ),
+              _DeliveriesList(
+                panel: _panel,
+                orders: _panel.activeDeliveries,
+                emptyText: 'No llevas pedidos ahora. Al recoger uno en el negocio, pasa aquí.',
               ),
               _DeliveriesList(
                 panel: _panel,
@@ -166,7 +164,6 @@ class _DeliveryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final toCollect = CourierPanel.amountToCollect(order);
-    final isActive = order.status == OrderStatus.enCamino;
 
     return Card(
       child: Padding(
@@ -217,7 +214,18 @@ class _DeliveryCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (isActive) ...[
+            if (order.status == OrderStatus.listo) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton.icon(
+                  onPressed: () => _markPickedUp(context),
+                  icon: const Icon(Icons.shopping_bag_outlined),
+                  label: const Text('Marcar recogido'),
+                ),
+              ),
+            ],
+            if (order.status == OrderStatus.enCamino) ...[
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
@@ -248,6 +256,26 @@ class _DeliveryCard extends StatelessWidget {
           ? 'Cobrar S/ ${toCollect.toStringAsFixed(2)} en efectivo${change.replaceFirst('vuelto', 'llevar vuelto')}'
           : 'Ya pagado (${order.paymentMethod?.label ?? '-'}). No cobres nada.',
     };
+  }
+
+  Future<void> _markPickedUp(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Recoger el pedido ${order.id}'),
+        content: Text('¿Ya recogiste el pedido en ${order.businessName}? Pasará a "En camino".'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Todavía no')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Sí, lo recogí')),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await panel.markPickedUp(order);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Pedido ${order.id} recogido. Ahora va en camino.')));
   }
 
   Future<void> _markDelivered(BuildContext context) async {
@@ -300,6 +328,28 @@ class _Step extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Pestaña con un contador (se oculta en 0).
+class _CountTab extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final int count;
+
+  const _CountTab({required this.icon, required this.text, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tab(
+      icon: Icon(icon),
+      child: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        offset: const Offset(14, -4),
+        child: Text(text),
+      ),
     );
   }
 }

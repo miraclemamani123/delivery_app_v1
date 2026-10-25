@@ -27,7 +27,7 @@ void main() {
     );
     expect(tables.map((row) => row['name']), [
       'businesses', 'categories', 'couriers', 'favorites', 'order_items',
-      'orders', 'payments', 'products', 'users',
+      'order_status_history', 'orders', 'payments', 'products', 'users',
     ]);
     final foreignKeys = await database.db.rawQuery('PRAGMA foreign_keys');
     expect(foreignKeys.first.values.first, 1);
