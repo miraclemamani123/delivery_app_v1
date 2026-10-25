@@ -229,7 +229,7 @@ class _RejectDialogState extends State<_RejectDialog> {
   }
 }
 
-/// Etiqueta de color con el estado de la solicitud.
+/// Etiqueta con el color y el ícono del estado de la solicitud.
 class StatusLabel extends StatelessWidget {
   final ApplicationStatus status;
 
@@ -238,21 +238,24 @@ class StatusLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = switch (status) {
-      ApplicationStatus.pendiente => AppColors.secondary,
-      ApplicationStatus.aprobado => AppColors.primary,
-      ApplicationStatus.rechazado || ApplicationStatus.suspendido => theme.colorScheme.error,
-    };
+    final style = AppStatusColors.of(context).forApplication(status);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: style.background,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        status.label,
-        style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.bold),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(style.icon, size: 14, color: style.color),
+          const SizedBox(width: 4),
+          Text(
+            status.label,
+            style: theme.textTheme.labelMedium?.copyWith(color: style.color, fontWeight: FontWeight.bold),
+          ),
+        ],
       ),
     );
   }

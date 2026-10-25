@@ -36,7 +36,7 @@ class OrderSuccessScreen extends StatelessWidget {
               Text(
                 'Pedido ${order.id}',
                 textAlign: TextAlign.center,
-                style: textTheme.titleMedium?.copyWith(color: AppColors.secondary, fontWeight: FontWeight.bold),
+                style: textTheme.titleMedium?.copyWith(color: AppColors.secondaryText, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               Card(
@@ -72,7 +72,7 @@ class OrderSuccessScreen extends StatelessWidget {
                           Expanded(child: Text('Total', style: textTheme.titleLarge)),
                           Text(
                             'S/ ${order.total.toStringAsFixed(2)}',
-                            style: textTheme.titleLarge?.copyWith(color: AppColors.secondary),
+                            style: textTheme.titleLarge?.copyWith(color: AppColors.secondaryText),
                           ),
                         ],
                       ),

@@ -38,7 +38,7 @@ class ProductItem extends StatelessWidget {
               'S/ ${product.price.toStringAsFixed(2)}',
               style: textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.secondary,
+                color: AppColors.secondaryText,
               ),
             ),
           ],

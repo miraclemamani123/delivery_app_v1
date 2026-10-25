@@ -155,7 +155,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         Text(
           'S/ ${product.price.toStringAsFixed(2)}',
           style: theme.textTheme.headlineSmall?.copyWith(
-            color: AppColors.secondary,
+            color: AppColors.secondaryText,
             fontWeight: FontWeight.bold,
           ),
         ),

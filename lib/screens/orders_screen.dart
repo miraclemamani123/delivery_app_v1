@@ -91,7 +91,7 @@ class _OrderCard extends StatelessWidget {
               child: Text(
                 'Total: S/ ${order.total.toStringAsFixed(2)}',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: AppColors.secondary,
+                  color: AppColors.secondaryText,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -111,22 +111,24 @@ class _StatusLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = switch (status) {
-      OrderStatus.enPreparacion => theme.colorScheme.tertiary,
-      OrderStatus.enCamino => AppColors.secondary,
-      OrderStatus.entregado => AppColors.primary,
-      OrderStatus.cancelado => theme.colorScheme.error,
-    };
+    final style = AppStatusColors.of(context).forOrder(status);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: style.background,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        status.label,
-        style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.bold),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(style.icon, size: 14, color: style.color),
+          const SizedBox(width: 4),
+          Text(
+            status.label,
+            style: theme.textTheme.labelMedium?.copyWith(color: style.color, fontWeight: FontWeight.bold),
+          ),
+        ],
       ),
     );
   }

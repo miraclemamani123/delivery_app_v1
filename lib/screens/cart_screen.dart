@@ -193,7 +193,7 @@ class _CartItemTile extends StatelessWidget {
                       Text(
                         'S/ ${item.subtotal.toStringAsFixed(2)}',
                         style: theme.textTheme.titleSmall?.copyWith(
-                          color: AppColors.secondary,
+                          color: AppColors.secondaryText,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -347,7 +347,7 @@ class _OrderCounter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = cart.isOrderFull ? AppColors.secondary : AppColors.primary;
+    final color = cart.isOrderFull ? AppColors.secondaryText : AppColors.primary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

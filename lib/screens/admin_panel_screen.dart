@@ -43,7 +43,7 @@ class _AdminPanelView extends StatelessWidget {
           bottom: TabBar(
             // Sobre el AppBar verde, las pestañas usan el color de texto del AppBar.
             labelColor: onPrimary,
-            unselectedLabelColor: onPrimary.withValues(alpha: 0.75),
+            unselectedLabelColor: onPrimary.withValues(alpha: 0.92),
             indicatorColor: onPrimary,
             tabs: [
               _TabLabel(

@@ -492,7 +492,7 @@ class _OrderSummary extends StatelessWidget {
         _AmountRow(
           label: 'Total',
           value: cart.total,
-          style: theme.textTheme.titleLarge?.copyWith(color: AppColors.secondary),
+          style: theme.textTheme.titleLarge?.copyWith(color: AppColors.secondaryText),
         ),
         if (cart.estimatedDeliveryTime.isNotEmpty) ...[
           const SizedBox(height: 8),

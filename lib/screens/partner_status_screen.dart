@@ -41,8 +41,7 @@ class _PartnerStatusView extends StatelessWidget {
           maxWidth: 560,
           child: application == null
               ? const _StatusMessage(
-                  icon: Icons.help_outline,
-                  color: AppColors.secondary,
+                  style: StatusStyle(AppColors.secondaryText, Icons.help_outline),
                   title: 'No encontramos tu solicitud',
                   message: 'Comunícate con soporte para revisar tu cuenta.',
                 )
@@ -60,34 +59,30 @@ class _PartnerStatusView extends StatelessWidget {
   }
 
   Widget _statusMessage(BuildContext context, PartnerApplication application, UserRole role) {
-    final errorColor = Theme.of(context).colorScheme.error;
+    final style = AppStatusColors.of(context).forApplication(application.status);
     final panelText = role == UserRole.negocio
         ? 'Pronto podrás agregar tus productos y atender tus pedidos desde aquí.'
         : 'Pronto podrás ver y aceptar entregas desde aquí.';
 
     return switch (application.status) {
-      ApplicationStatus.pendiente => const _StatusMessage(
-          icon: Icons.hourglass_top,
-          color: AppColors.secondary,
+      ApplicationStatus.pendiente => _StatusMessage(
+          style: style,
           title: 'Solicitud en revisión',
           message: 'El equipo de QuillaExpress revisará tus datos. '
               'Vuelve a entrar más tarde para ver la respuesta.',
         ),
       ApplicationStatus.rechazado => _StatusMessage(
-          icon: Icons.cancel_outlined,
-          color: errorColor,
+          style: style,
           title: 'Solicitud rechazada',
           message: 'Motivo: ${application.rejectionReason ?? 'sin motivo indicado'}',
         ),
       ApplicationStatus.aprobado => _StatusMessage(
-          icon: Icons.check_circle_outline,
-          color: AppColors.primary,
+          style: style,
           title: '¡Solicitud aprobada!',
           message: 'Panel próximamente. $panelText',
         ),
       ApplicationStatus.suspendido => _StatusMessage(
-          icon: Icons.block,
-          color: errorColor,
+          style: style,
           title: 'Cuenta suspendida',
           message: 'Comunícate con soporte: ${MockData.supportEmail}',
         ),
@@ -96,14 +91,12 @@ class _PartnerStatusView extends StatelessWidget {
 }
 
 class _StatusMessage extends StatelessWidget {
-  final IconData icon;
-  final Color color;
+  final StatusStyle style;
   final String title;
   final String message;
 
   const _StatusMessage({
-    required this.icon,
-    required this.color,
+    required this.style,
     required this.title,
     required this.message,
   });
@@ -114,15 +107,15 @@ class _StatusMessage extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.zero,
-      color: color.withValues(alpha: 0.08),
+      color: style.background,
       elevation: 0,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            Icon(icon, size: 56, color: color),
+            Icon(style.icon, size: 56, color: style.color),
             const SizedBox(height: 8),
-            Text(title, textAlign: TextAlign.center, style: textTheme.titleLarge?.copyWith(color: color)),
+            Text(title, textAlign: TextAlign.center, style: textTheme.titleLarge?.copyWith(color: style.color)),
             const SizedBox(height: 6),
             Text(message, textAlign: TextAlign.center, style: textTheme.bodyLarge),
           ],

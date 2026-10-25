@@ -35,7 +35,7 @@ class YapePaymentScreen extends StatelessWidget {
                     'S/ ${amount.toStringAsFixed(2)}',
                     textAlign: TextAlign.center,
                     style: textTheme.headlineMedium?.copyWith(
-                      color: AppColors.secondary,
+                      color: AppColors.secondaryText,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
