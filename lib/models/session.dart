@@ -9,6 +9,7 @@ import '../data/catalog_dao.dart';
 import '../data/orders_dao.dart';
 import '../data/users_dao.dart';
 import 'cart.dart';
+import 'geo_point.dart';
 import 'order.dart';
 import 'partner_application.dart';
 import 'user.dart';
@@ -142,6 +143,7 @@ class Session extends ChangeNotifier {
     required String reference,
     required PaymentMethod method,
     double? cashGiven,
+    GeoPoint? deliveryLocation,
   }) async {
     final user = _currentUser;
     if (user == null) return (order: null, error: 'Inicia sesión para pagar');
@@ -157,6 +159,7 @@ class Session extends ChangeNotifier {
         reference: reference,
         method: method,
         cashGiven: cashGiven,
+        deliveryLocation: deliveryLocation,
       );
       _userOrders = [order, ..._userOrders];
       notifyListeners();

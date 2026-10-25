@@ -93,6 +93,8 @@ class SampleDataLoader {
       'delivery_fee_cents': DbFormat.toCents(business.deliveryFee),
       'rating': business.rating,
       'applied_at': DbFormat.isoDate(application.date),
+      'latitude': business.location?.latitude,
+      'longitude': business.location?.longitude,
     });
     for (final product in business.products) {
       await txn.insert('products', {
@@ -196,6 +198,8 @@ class SampleDataLoader {
       'estimated_min_minutes': business['delivery_min_minutes'],
       'estimated_max_minutes': business['delivery_max_minutes'],
       'created_at': createdAt,
+      'delivery_latitude': MockData.sampleDeliveryLocation.latitude,
+      'delivery_longitude': MockData.sampleDeliveryLocation.longitude,
     });
     for (final line in lines) {
       await txn.insert('order_items', {

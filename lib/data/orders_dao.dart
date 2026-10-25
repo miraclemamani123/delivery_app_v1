@@ -3,6 +3,7 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/cart_item.dart';
+import '../models/geo_point.dart';
 import '../models/order.dart';
 import 'app_database.dart';
 
@@ -25,6 +26,7 @@ class OrdersDao {
     required String reference,
     required PaymentMethod method,
     double? cashGiven,
+    GeoPoint? deliveryLocation,
   }) async {
     final business = items.first.business;
     final businessId = DbIds.parse(business.id, 'b')!;
@@ -49,6 +51,8 @@ class OrdersDao {
         'estimated_min_minutes': minMinutes,
         'estimated_max_minutes': maxMinutes,
         'created_at': createdAt,
+        'delivery_latitude': deliveryLocation?.latitude,
+        'delivery_longitude': deliveryLocation?.longitude,
       });
       for (final item in items) {
         await txn.insert('order_items', {
@@ -153,7 +157,8 @@ class OrdersDao {
   Future<List<Order>> _orders(String where, List<Object?> args) async {
     final rows = await _db.rawQuery('''
       SELECT o.*, p.method, p.cash_given_cents, p.change_cents,
-             cu.name AS customer_name, ru.name AS courier_name, b.address AS business_address
+             cu.name AS customer_name, ru.name AS courier_name, b.address AS business_address,
+             b.latitude AS business_latitude, b.longitude AS business_longitude
       FROM orders o
       LEFT JOIN payments p ON p.order_id = o.id
       JOIN businesses b ON b.id = o.business_id
@@ -211,6 +216,8 @@ class OrdersDao {
           customerName: row['customer_name'] as String?,
           courierName: row['courier_name'] as String?,
           businessAddress: row['business_address'] as String?,
+          businessLocation: DbFormat.point(row['business_latitude'], row['business_longitude']),
+          deliveryLocation: DbFormat.point(row['delivery_latitude'], row['delivery_longitude']),
           history: historyByOrder[row['id']] ?? const [],
         ),
     ];

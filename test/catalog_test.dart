@@ -31,6 +31,7 @@ void main() {
         expect(business.category, expected.category);
         expect(business.deliveryFee, expected.deliveryFee);
         expect(business.deliveryTime, expected.deliveryTime);
+        expect(business.location, expected.location);
         expect(business.products.map((product) => product.id), expected.products.map((product) => product.id));
         for (var i = 0; i < expected.products.length; i++) {
           expect(business.products[i].price, expected.products[i].price);

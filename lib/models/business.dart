@@ -1,5 +1,6 @@
 // lib/models/business.dart
 
+import 'geo_point.dart';
 import 'product.dart';
 
 class Business {
@@ -14,6 +15,10 @@ class Business {
   final String? logoUrl; // null: negocio nuevo sin logo (ícono de relleno)
   final List<Product> products;
 
+  /// Ubicación en el mapa (de ejemplo). null si todavía no la tiene: el mapa
+  /// usa el centro de Quillabamba.
+  final GeoPoint? location;
+
   const Business({
     required this.id,
     required this.name,
@@ -25,6 +30,7 @@ class Business {
     required this.deliveryFee,
     this.logoUrl,
     required this.products,
+    this.location,
   });
 
   /// "4.7", o "Nuevo" si todavía no tiene calificaciones.

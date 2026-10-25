@@ -1,7 +1,9 @@
 // test/migration_test.dart
 //
-// Migración del esquema 1 → 2 (estado "listo" e historial de estados): una
-// base creada con la versión 1 se abre con la app actual y conserva todo.
+// Migraciones del esquema: una base creada con una versión anterior se abre
+// con la app actual (versión 3) y conserva todo.
+// - 1 → 2: estado "listo" e historial de estados.
+// - 2 → 3: ubicaciones del mapa.
 
 import 'dart:io';
 
@@ -66,13 +68,13 @@ void main() {
 
   setUp(createVersion1Database);
 
-  test('migra a la versión 2 sin perder ningún dato', () async {
+  test('de la versión 1 migra hasta la actual sin perder ningún dato', () async {
     final database = await openTestDatabase(path: path);
     final db = database.db;
     Future<int> count(String table) async =>
         (await db.rawQuery('SELECT COUNT(*) AS n FROM $table')).first['n'] as int;
 
-    expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 2);
+    expect((await db.rawQuery('PRAGMA user_version')).first.values.first, AppDatabase.schemaVersion);
     expect(await count('users'), 3, reason: 'no se cargaron datos de ejemplo encima');
     expect(await count('orders'), 2);
     expect(await count('order_items'), 2, reason: 'el detalle no se borró en cascada');
@@ -129,9 +131,83 @@ void main() {
     await database.close();
   });
 
-  test('una base nueva se crea directo en la versión 2', () async {
+  test('una base nueva se crea directo en la versión actual', () async {
     final database = await openTestDatabase();
-    expect((await database.db.rawQuery('PRAGMA user_version')).first.values.first, 2);
+    expect((await database.db.rawQuery('PRAGMA user_version')).first.values.first, 3);
     await database.close();
+  });
+
+  group('2 → 3: ubicaciones del mapa', () {
+    late String v2Path;
+
+    setUp(() async {
+      v2Path = '${Directory.systemTemp.createTempSync('qx_v2').path}/v2.db';
+      final schema = File('test/fixtures/schema_v2.sql').readAsStringSync();
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(
+        v2Path,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+          onCreate: (db, _) async {
+            for (final statement in AppDatabase.splitStatements(schema)) {
+              await db.execute(statement);
+            }
+          },
+        ),
+      );
+      final hash = 'a' * 64, salt = 'b' * 32;
+      await db.execute("INSERT INTO users (id, name, email, phone, role, password_hash, password_salt, password_iterations) VALUES "
+          "(1, 'Cliente', 'cliente@quillaexpress.test', '900000001', 'cliente', '$hash', '$salt', 1), "
+          "(2, 'Jorge', 'fogon@quillaexpress.test', '900000101', 'negocio', '$hash', '$salt', 1), "
+          "(3, 'Otro', 'otro@quillaexpress.test', '900000102', 'negocio', '$hash', '$salt', 1)");
+      await db.execute("INSERT INTO categories (id, name) VALUES (1, 'Restaurante')");
+      // Un negocio de ejemplo (por su nombre) y uno creado por un usuario.
+      await db.execute('INSERT INTO businesses (id, owner_user_id, category_id, name, description, address, phone, '
+          'delivery_min_minutes, delivery_max_minutes, delivery_fee_cents) VALUES '
+          "(1, 2, 1, 'Restaurante El Fogón Quillabambino', 'Comida típica de la selva', 'Jr. Espinar 245', '900000101', 30, 40, 400), "
+          "(2, 3, 1, 'Negocio Nuevo', 'Un negocio creado por un usuario', 'Jr. Otro 1', '900000102', 30, 40, 300)");
+      await db.execute("UPDATE businesses SET status = 'aprobado'");
+      await db.execute("INSERT INTO products (id, business_id, name, description, price_cents, max_per_order) VALUES "
+          "(1, 1, 'Juane', 'Juane de gallina', 1500, 3)");
+      await db.execute('INSERT INTO orders (id, customer_user_id, business_id, business_name, delivery_address, '
+          'delivery_reference, subtotal_cents, delivery_fee_cents, total_cents, estimated_min_minutes, '
+          'estimated_max_minutes) VALUES '
+          "(1060, 1, 1, 'Restaurante El Fogón Quillabambino', 'Jr. Espinar 312, Quillabamba', 'Ref', 1500, 400, 1900, 30, 40), "
+          "(1061, 1, 1, 'Restaurante El Fogón Quillabambino', 'Av. Otra 9', 'Ref', 1500, 400, 1900, 30, 40)");
+      for (final id in [1060, 1061]) {
+        await db.execute("INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity) "
+            "VALUES ($id, 1, 'Juane', 1500, 1)");
+      }
+      await db.close();
+    });
+
+    test('agrega las columnas y ubica los datos de ejemplo', () async {
+      final database = await openTestDatabase(path: v2Path);
+      final db = database.db;
+      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 3);
+
+      final businesses = await db.query('businesses', columns: ['id', 'latitude', 'longitude'], orderBy: 'id');
+      expect(businesses, [
+        {'id': 1, 'latitude': -12.8629, 'longitude': -72.6919},
+        {'id': 2, 'latitude': null, 'longitude': null}, // creado por un usuario: sin ubicación
+      ]);
+      final orders = await db.query('orders', columns: ['id', 'delivery_latitude'], orderBy: 'id');
+      expect(orders, [
+        {'id': 1060, 'delivery_latitude': -12.8641}, // dirección de ejemplo
+        {'id': 1061, 'delivery_latitude': null},
+      ]);
+      expect(await db.query('order_items'), hasLength(2));
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      await database.close();
+    });
+
+    test('las coordenadas van juntas y el punto de entrega no cambia', () async {
+      final database = await openTestDatabase(path: v2Path);
+      final db = database.db;
+      await expectLater(db.update('businesses', {'latitude': -12.86}, where: 'id = 2'), throwsA(isA<DatabaseException>()));
+      await expectLater(
+          db.update('orders', {'delivery_latitude': -12.9}, where: 'id = 1060'), throwsA(isA<DatabaseException>()));
+      await database.close();
+    });
   });
 }

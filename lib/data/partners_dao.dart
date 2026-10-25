@@ -52,6 +52,7 @@ class PartnersDao {
             deliveryFee: DbFormat.fromCents(row['delivery_fee_cents'] as int),
             logoUrl: row['logo_url'] as String?,
             products: products[row['id']] ?? const [],
+            location: DbFormat.point(row['latitude'], row['longitude']),
           ),
         ),
     ];

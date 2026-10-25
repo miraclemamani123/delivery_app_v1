@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../core/utils/password_hasher.dart';
+import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/partner_application.dart';
 import 'sample_data_loader.dart';
@@ -25,7 +26,8 @@ class AppDatabase {
   static const String fileName = 'quillaexpress.db';
 
   /// Versión 2: estado "listo" del pedido e historial de estados.
-  static const int schemaVersion = 2;
+  /// Versión 3: ubicaciones del mapa (negocios y puntos de entrega).
+  static const int schemaVersion = 3;
 
   static String migrationAsset(int version) => 'assets/db/migrations/v$version.sql';
 
@@ -253,6 +255,11 @@ class DbFormat {
     if (numbers.isEmpty) return (30, 45);
     return (numbers.first, numbers.last);
   }
+
+  /// Punto del mapa desde dos columnas (null si no tiene ubicación).
+  static GeoPoint? point(Object? latitude, Object? longitude) => latitude == null || longitude == null
+      ? null
+      : (latitude: (latitude as num).toDouble(), longitude: (longitude as num).toDouble());
 
   /// (30, 40) → '30-40 min'.
   static String deliveryTime(int min, int max) => '$min-$max min';

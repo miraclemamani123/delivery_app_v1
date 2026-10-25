@@ -81,6 +81,10 @@ CREATE TABLE businesses (
   rejection_reason     TEXT,
   applied_at           TEXT NOT NULL DEFAULT (date('now', 'localtime'))
                        CHECK (applied_at = date(applied_at)),
+  -- Ubicación en el mapa (opcional). Las dos coordenadas van juntas.
+  latitude             REAL CHECK (latitude BETWEEN -90 AND 90),
+  longitude            REAL CHECK (longitude BETWEEN -180 AND 180
+                                   AND ((latitude IS NULL) = (longitude IS NULL))),
   -- Motivo obligatorio si está rechazado, y solo en ese caso.
   CHECK ((status = 'rechazado') =
          (rejection_reason IS NOT NULL AND length(trim(rejection_reason)) > 0))
@@ -164,6 +168,11 @@ CREATE TABLE orders (
   estimated_max_minutes INTEGER NOT NULL CHECK (estimated_max_minutes >= estimated_min_minutes),
   created_at            TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
                         CHECK (created_at = datetime(created_at)),
+  -- Punto de entrega que marcó el cliente en el mapa (opcional en pedidos
+  -- antiguos). Las dos coordenadas van juntas.
+  delivery_latitude     REAL CHECK (delivery_latitude BETWEEN -90 AND 90),
+  delivery_longitude    REAL CHECK (delivery_longitude BETWEEN -180 AND 180
+                                    AND ((delivery_latitude IS NULL) = (delivery_longitude IS NULL))),
   CHECK (total_cents = subtotal_cents + delivery_fee_cents),
   -- Desde "listo" (esperando repartidor) en adelante, alguien tiene que llevarlo.
   CHECK (courier_id IS NOT NULL OR status IN ('en_preparacion', 'cancelado'))
@@ -330,7 +339,8 @@ END;
 CREATE TRIGGER trg_orders_fixed_data
 BEFORE UPDATE OF customer_user_id, business_id, business_name, delivery_address,
                  delivery_reference, subtotal_cents, delivery_fee_cents, total_cents,
-                 estimated_min_minutes, estimated_max_minutes, created_at ON orders
+                 estimated_min_minutes, estimated_max_minutes, created_at,
+                 delivery_latitude, delivery_longitude ON orders
 BEGIN
   SELECT RAISE(ABORT, 'Los datos de un pedido confirmado no se modifican');
 END;
@@ -444,5 +454,6 @@ BEGIN
 END;
 
 -- Versión del esquema. La 2 agregó el estado "listo" y el historial de
--- estados; las bases de la versión 1 se actualizan con assets/db/migrations/v2.sql.
-PRAGMA user_version = 2;
+-- estados; la 3, las ubicaciones del mapa. Las bases anteriores se actualizan
+-- con assets/db/migrations/v<N>.sql.
+PRAGMA user_version = 3;

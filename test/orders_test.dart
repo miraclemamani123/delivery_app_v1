@@ -85,6 +85,23 @@ void main() {
       expect(state.session.currentUserOrders.first.id, 'QX-1043');
     });
 
+    test('el pedido guarda el punto de entrega que marcó el cliente', () async {
+      final fogon = business('b1');
+      state.cart.add(product(fogon, 'p1'), fogon);
+      const point = (latitude: -12.8655, longitude: -72.6911);
+
+      final result = await state.session.placeOrder(
+        cart: state.cart,
+        address: 'Av. Ejemplo 100',
+        reference: 'Casa azul',
+        method: PaymentMethod.yapePlin,
+        deliveryLocation: point,
+      );
+
+      expect(result.order!.deliveryLocation, point);
+      expect(result.order!.businessLocation, fogon.location);
+    });
+
     test('con tarjeta no se guarda ningún dato de la tarjeta', () async {
       final farmacia = business('b4');
       state.cart.add(farmacia.products.first, farmacia);

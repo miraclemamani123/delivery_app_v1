@@ -1,5 +1,7 @@
 // lib/models/order.dart
 
+import 'geo_point.dart';
+
 /// Estados del pedido:
 /// en preparación → listo para recoger (el negocio; se asigna repartidor)
 /// → en camino (el repartidor lo recogió) → entregado (el repartidor).
@@ -52,9 +54,21 @@ class Order {
   final String? courierName; // null mientras no tiene repartidor
   final String? businessAddress; // dónde recoge el repartidor
 
+  // Para el mapa: dónde recoger y dónde entregar (null en pedidos antiguos).
+  final GeoPoint? businessLocation;
+  final GeoPoint? deliveryLocation;
+
   /// Historial de estados, del más antiguo al más reciente (tabla
   /// order_status_history), para la línea de tiempo.
   final List<OrderStatusChange> history;
+
+  /// Hora en que el repartidor lo recogió (pasó a "en camino"), del historial.
+  DateTime? get pickedUpAt {
+    for (final change in history) {
+      if (change.status == OrderStatus.enCamino) return DateTime.parse(change.changedAt);
+    }
+    return null;
+  }
 
   const Order({
     required this.id,
@@ -71,6 +85,8 @@ class Order {
     this.customerName,
     this.courierName,
     this.businessAddress,
+    this.businessLocation,
+    this.deliveryLocation,
     this.history = const [],
   });
 }

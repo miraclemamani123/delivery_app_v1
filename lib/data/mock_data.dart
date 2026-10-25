@@ -8,6 +8,7 @@
 // indica, se usa AppLimits.defaultMaxPerProduct (ej. el café de p14).
 
 import '../models/business.dart';
+import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/partner_application.dart';
 import '../models/product.dart';
@@ -146,6 +147,7 @@ class MockData {
         rating: 0,
         deliveryFee: newBusinessDeliveryFee,
         products: [],
+        location: (latitude: -12.8618, longitude: -72.6902),
       ),
     ),
   ];
@@ -198,6 +200,7 @@ class MockData {
       rating: 4.7,
       deliveryFee: 4.00,
       logoUrl: 'assets/images/fogon_logo.jpg',
+      location: (latitude: -12.8629, longitude: -72.6919),
       products: [
         Product(
           id: 'p1',
@@ -261,6 +264,7 @@ class MockData {
       rating: 4.5,
       deliveryFee: 3.00,
       logoUrl: 'assets/images/selva_dorada_logo.jpg',
+      location: (latitude: -12.8662, longitude: -72.6898),
       products: [
         Product(
           id: 'p4',
@@ -311,6 +315,7 @@ class MockData {
       rating: 4.8,
       deliveryFee: 3.50,
       logoUrl: 'assets/images/fruteria_logo.jpg',
+      location: (latitude: -12.8607, longitude: -72.6945),
       products: [
         Product(
           id: 'p6',
@@ -358,6 +363,7 @@ class MockData {
       rating: 4.6,
       deliveryFee: 3.00,
       logoUrl: 'assets/images/farmacia_logo.jpg',
+      location: (latitude: -12.8648, longitude: -72.6941),
       products: [
         Product(
           id: 'p9',
@@ -473,6 +479,8 @@ class MockData {
   // Dirección de ejemplo precargada en el checkout (ficticia).
   static const String sampleAddress = 'Jr. Espinar 312, Quillabamba';
   static const String sampleReference = 'Frente a la plaza de armas, puerta verde';
+  // Punto de entrega de ejemplo en el mapa (aproximado, ficticio).
+  static const GeoPoint sampleDeliveryLocation = (latitude: -12.8641, longitude: -72.6908);
 
   // Números claramente ficticios: no pertenecen a nadie.
   static const String yapeNumber = '900 000 000';
