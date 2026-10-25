@@ -120,6 +120,15 @@ class Session extends ChangeNotifier {
 
   // ---------- Pedidos (tablas orders, order_items y payments) ----------
 
+  /// Solo los clientes compran: negocio, repartidor y admin tienen su propio
+  /// panel. Devuelve el motivo si [user] no puede comprar, o null si puede.
+  static String? cannotBuyReason(User user) => switch (user.role) {
+        UserRole.cliente => null,
+        UserRole.negocio => 'Esta es una cuenta de negocio. Para comprar, usa una cuenta de cliente.',
+        UserRole.repartidor => 'Esta es una cuenta de repartidor. Para comprar, usa una cuenta de cliente.',
+        UserRole.superadmin => 'Esta es la cuenta de administrador. Para comprar, usa una cuenta de cliente.',
+      };
+
   /// Pedidos del usuario con sesión (el más reciente primero).
   List<Order> get currentUserOrders => List.unmodifiable(_userOrders);
 
@@ -136,6 +145,8 @@ class Session extends ChangeNotifier {
   }) async {
     final user = _currentUser;
     if (user == null) return (order: null, error: 'Inicia sesión para pagar');
+    final notAllowed = cannotBuyReason(user);
+    if (notAllowed != null) return (order: null, error: notAllowed);
     if (cart.isEmpty) return (order: null, error: 'Tu carrito está vacío');
 
     try {

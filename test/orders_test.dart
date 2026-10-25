@@ -116,6 +116,20 @@ void main() {
       expect(state.session.currentUserOrders.take(2).map((order) => order.id), ['QX-1044', 'QX-1043']);
     });
 
+    test('una cuenta que no es de cliente no puede hacer pedidos', () async {
+      final fogon = business('b1');
+      state.cart.add(product(fogon, 'p1'), fogon);
+      state.session.logout();
+      await state.session.login('fogon@quillaexpress.test', 'demo123');
+
+      final result = await pay(cashGiven: 50);
+
+      expect(result.order, isNull);
+      expect(result.error, 'Esta es una cuenta de negocio. Para comprar, usa una cuenta de cliente.');
+      expect(await count('orders'), 3);
+      expect(state.cart.totalQuantity, 1);
+    });
+
     test('si el negocio fue suspendido, la base rechaza el pedido y no guarda nada', () async {
       final fogon = business('b1');
       state.cart.add(product(fogon, 'p1'), fogon);

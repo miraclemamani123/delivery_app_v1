@@ -5,6 +5,7 @@ import '../core/constants/app_limits.dart';
 import '../core/theme/app_theme.dart';
 import '../models/cart.dart';
 import '../models/cart_item.dart';
+import '../models/session.dart';
 import '../widgets/app_image.dart';
 import '../widgets/cart_scope.dart';
 import '../widgets/partner_scope.dart';
@@ -20,8 +21,12 @@ class CartScreen extends StatelessWidget {
   /// Guardia de pago: sin sesión, primero abre el login. Si el usuario
   /// inicia sesión (o se registra), sigue directo al checkout. El carrito
   /// no se toca en ningún momento.
+  /// Solo los clientes compran: con una cuenta de negocio, repartidor o admin
+  /// se avisa y se vuelve a su inicio (su panel); el carrito queda para
+  /// cuando entre un cliente.
   Future<void> _continueToPayment(BuildContext context) async {
-    if (!SessionScope.read(context).isLoggedIn) {
+    final session = SessionScope.read(context);
+    if (!session.isLoggedIn) {
       final loggedIn = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
@@ -32,6 +37,15 @@ class CartScreen extends StatelessWidget {
         ),
       );
       if (loggedIn != true || !context.mounted) return;
+    }
+    final notAllowed = Session.cannotBuyReason(session.currentUser!);
+    if (notAllowed != null) {
+      // Reemplaza el saludo del login: este aviso es más importante.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notAllowed)));
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
     }
     Navigator.push(
       context,

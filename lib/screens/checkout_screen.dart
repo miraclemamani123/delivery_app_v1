@@ -7,9 +7,11 @@ import '../core/utils/payment_validators.dart';
 import '../data/mock_data.dart';
 import '../models/cart.dart';
 import '../models/order.dart';
+import '../models/user.dart';
 import '../widgets/cart_scope.dart';
 import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/role_guard.dart';
 import '../widgets/selectable_option_tile.dart';
 import '../widgets/session_scope.dart';
 import 'payment_processing_screen.dart';
@@ -20,14 +22,24 @@ import 'yape_payment_screen.dart';
 ///
 /// Los datos de tarjeta solo se validan en esta pantalla: no se guardan en
 /// el pedido, no se envían a ningún lado y no se imprimen.
-class CheckoutScreen extends StatefulWidget {
+/// Pago del pedido. Solo para clientes (negocio, repartidor y admin no compran).
+class CheckoutScreen extends StatelessWidget {
   const CheckoutScreen({super.key});
 
   @override
-  State<CheckoutScreen> createState() => _CheckoutScreenState();
+  Widget build(BuildContext context) {
+    return const RoleGuard(allowed: {UserRole.cliente}, child: _CheckoutView());
+  }
 }
 
-class _CheckoutScreenState extends State<CheckoutScreen> {
+class _CheckoutView extends StatefulWidget {
+  const _CheckoutView();
+
+  @override
+  State<_CheckoutView> createState() => _CheckoutScreenState();
+}
+
+class _CheckoutScreenState extends State<_CheckoutView> {
   // En pantallas de al menos este ancho, el resumen va en una columna aparte.
   static const double _wideBreakpoint = 900;
   // Billetes sugeridos para "¿Con cuánto pagas?".
