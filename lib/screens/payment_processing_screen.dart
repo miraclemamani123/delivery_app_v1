@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/order.dart';
 import '../widgets/cart_scope.dart';
-import '../widgets/session_scope.dart';
 import 'order_success_screen.dart';
 
 /// "Procesando pago..." con un retardo simulado. Luego registra el pedido
@@ -33,7 +32,7 @@ class _PaymentProcessingScreenState extends State<PaymentProcessingScreen> {
     await Future<void>.delayed(PaymentProcessingScreen.processingTime);
     if (!mounted) return;
 
-    SessionScope.read(context).addOrder(widget.order);
+    // El pedido ya se guardó en la base al confirmar el pago.
     CartScope.read(context).clear();
 
     Navigator.pushReplacement(

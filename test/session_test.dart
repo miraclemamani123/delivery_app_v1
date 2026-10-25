@@ -5,7 +5,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app_delivey/data/app_database.dart';
-import 'package:app_delivey/models/order.dart';
 import 'package:app_delivey/models/session.dart';
 import 'package:app_delivey/models/user.dart';
 
@@ -84,42 +83,6 @@ void main() {
     expect(error, isNotNull);
     expect(session.isLoggedIn, isFalse);
     expect(await database.db.query('users', where: "email = 'ana@correo.pe'"), isEmpty);
-  });
-
-  group('pedidos del usuario', () {
-    Order sampleOrder(String id) => Order(
-          id: id,
-          businessName: 'Panadería Selva Dorada',
-          date: '05/10/2026',
-          items: const ['2 x Pan de Yuca'],
-          total: 8.00,
-          status: OrderStatus.enPreparacion,
-          paymentMethod: PaymentMethod.efectivo,
-        );
-
-    test('los números de pedido son correlativos', () {
-      expect(session.nextOrderId(), 'QX-1043');
-      expect(session.nextOrderId(), 'QX-1044');
-    });
-
-    test('el pedido queda asociado al usuario con sesión', () async {
-      await session.login('demo@quillaexpress.test', 'demo123');
-      session.addOrder(sampleOrder('QX-1043'));
-      session.addOrder(sampleOrder('QX-1044'));
-
-      // El más reciente primero.
-      expect(session.currentUserOrders.map((order) => order.id), ['QX-1044', 'QX-1043']);
-
-      // Otro usuario no ve esos pedidos.
-      session.logout();
-      expect(session.currentUserOrders, isEmpty);
-      await session.register(name: 'Ana Quispe', email: 'ana@correo.pe', phone: '900000001', password: 'secreto1');
-      expect(session.currentUserOrders, isEmpty);
-
-      session.logout();
-      await session.login('demo@quillaexpress.test', 'demo123');
-      expect(session.currentUserOrders.length, 2);
-    });
   });
 
   group('roles', () {

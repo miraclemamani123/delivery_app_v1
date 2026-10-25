@@ -6,7 +6,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../core/utils/password_hasher.dart';
 import '../data/app_database.dart';
 import '../data/catalog_dao.dart';
+import '../data/orders_dao.dart';
 import '../data/users_dao.dart';
+import 'cart.dart';
 import 'order.dart';
 import 'partner_application.dart';
 import 'user.dart';
@@ -17,15 +19,16 @@ import 'user.dart';
 class Session extends ChangeNotifier {
   final UsersDao _users;
   final CatalogDao _catalog;
+  final OrdersDao _orders;
   final PasswordHasher _hasher;
   User? _currentUser;
   Set<String> _favoriteIds = const {};
-  int _nextOrderNumber = 1043; // los pedidos de ejemplo llegan hasta QX-1042
-  final Map<String, List<Order>> _ordersByEmail = {};
+  List<Order> _userOrders = const [];
 
   Session(AppDatabase database)
       : _users = UsersDao(database),
         _catalog = CatalogDao(database),
+        _orders = OrdersDao(database),
         _hasher = database.hasher;
 
   User? get currentUser => _currentUser;
@@ -51,6 +54,7 @@ class Session extends ChangeNotifier {
 
     _currentUser = credentials.user;
     _favoriteIds = await _catalog.favoriteBusinessIds(credentials.user.email);
+    _userOrders = await _orders.ordersOf(credentials.user.email);
     notifyListeners();
     return null;
   }
@@ -87,6 +91,7 @@ class Session extends ChangeNotifier {
       return DbErrors.message(error);
     }
     _favoriteIds = const {};
+    _userOrders = const [];
     notifyListeners();
     return null;
   }
@@ -113,27 +118,47 @@ class Session extends ChangeNotifier {
     return null;
   }
 
-  /// Pedidos confirmados por el usuario con sesión (el más reciente primero).
-  List<Order> get currentUserOrders {
-    final user = _currentUser;
-    if (user == null) return const [];
-    return List.unmodifiable(_ordersByEmail[user.email] ?? const <Order>[]);
-  }
+  // ---------- Pedidos (tablas orders, order_items y payments) ----------
 
-  /// Guarda un pedido confirmado a nombre del usuario con sesión.
-  void addOrder(Order order) {
-    final user = _currentUser;
-    if (user == null) return;
-    _ordersByEmail.putIfAbsent(user.email, () => []).insert(0, order);
-    notifyListeners();
-  }
+  /// Pedidos del usuario con sesión (el más reciente primero).
+  List<Order> get currentUserOrders => List.unmodifiable(_userOrders);
 
-  /// Número correlativo para cada pedido nuevo (QX-1043, QX-1044...).
-  String nextOrderId() => 'QX-${_nextOrderNumber++}';
+  /// Guarda el pedido del carrito con su detalle y su pago, en una sola
+  /// transacción. El número correlativo (QX-1043...) lo asigna la base.
+  /// Devuelve el pedido guardado, o un mensaje si la base lo rechazó
+  /// (en ese caso no se guarda nada y el carrito queda igual).
+  Future<({Order? order, String? error})> placeOrder({
+    required Cart cart,
+    required String address,
+    required String reference,
+    required PaymentMethod method,
+    double? cashGiven,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return (order: null, error: 'Inicia sesión para pagar');
+    if (cart.isEmpty) return (order: null, error: 'Tu carrito está vacío');
+
+    try {
+      final order = await _orders.placeOrder(
+        customerEmail: user.email,
+        items: cart.items,
+        address: address,
+        reference: reference,
+        method: method,
+        cashGiven: cashGiven,
+      );
+      _userOrders = [order, ..._userOrders];
+      notifyListeners();
+      return (order: order, error: null);
+    } on DatabaseException catch (error) {
+      return (order: null, error: DbErrors.message(error));
+    }
+  }
 
   void logout() {
     _currentUser = null;
     _favoriteIds = const {};
+    _userOrders = const [];
     notifyListeners();
   }
 }

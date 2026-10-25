@@ -2,13 +2,12 @@
 
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
-import '../data/mock_data.dart';
 import '../models/order.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/session_scope.dart';
 
-/// Pedidos del usuario con sesión (los confirmados en el checkout)
-/// y, debajo, los pedidos de ejemplo.
+/// Pedidos del usuario con sesión, leídos de la base de datos (los de ejemplo
+/// son del Usuario Demo).
 class OrdersScreen extends StatelessWidget {
   const OrdersScreen({super.key});
 
@@ -24,13 +23,12 @@ class OrdersScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
-            if (userOrders.isNotEmpty) ...[
-              const _SectionTitle('Tus pedidos'),
-              for (final order in userOrders) _OrderCard(order: order),
-            ] else if (!session.isLoggedIn)
-              const _SectionNote('Inicia sesión para ver los pedidos que hagas.'),
-            const _SectionTitle('Pedidos de ejemplo'),
-            for (final order in MockData.orders) _OrderCard(order: order),
+            const _SectionTitle('Tus pedidos'),
+            if (!session.isLoggedIn)
+              const _SectionNote('Inicia sesión para ver tus pedidos.')
+            else if (userOrders.isEmpty)
+              const _SectionNote('Todavía no tienes pedidos.'),
+            for (final order in userOrders) _OrderCard(order: order),
           ],
         ),
       ),

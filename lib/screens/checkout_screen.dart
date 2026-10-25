@@ -72,6 +72,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.dispose();
   }
 
+  // Mientras se guarda el pedido, el botón de pagar queda deshabilitado.
+  bool _placing = false;
+
   void _clearCardFields() {
     _cardNumberController.clear();
     _cardExpiryController.clear();
@@ -79,13 +82,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _cardHolderController.clear();
   }
 
-  String _today() {
-    final now = DateTime.now();
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    return '${twoDigits(now.day)}/${twoDigits(now.month)}/${now.year}';
-  }
-
   Future<void> _confirmAndPay() async {
+    if (_placing) return;
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Revisa los datos marcados en rojo.')),
@@ -113,22 +111,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (paid != true || !mounted) return;
     }
 
-    final changeDue = _method == PaymentMethod.efectivo
-        ? PaymentValidators.changeFor(PaymentValidators.parseAmount(_cashController.text)!, cart.total)
-        : null;
-
-    final order = Order(
-      id: session.nextOrderId(),
-      businessName: cart.business!.name,
-      date: _today(),
-      items: [for (final item in cart.items) '${item.quantity} x ${item.product.name}'],
-      total: cart.total,
-      status: OrderStatus.enPreparacion,
-      paymentMethod: _method,
-      address: '${_addressController.text.trim()} (${_referenceController.text.trim()})',
-      estimatedTime: cart.estimatedDeliveryTime,
-      changeDue: changeDue,
+    // Pedido, detalle y pago se guardan juntos. Si la base rechaza algo, se
+    // muestra el motivo y el carrito queda igual. Nunca se envían datos de tarjeta.
+    setState(() => _placing = true);
+    final result = await session.placeOrder(
+      cart: cart,
+      address: _addressController.text,
+      reference: _referenceController.text,
+      method: _method,
+      cashGiven: _method == PaymentMethod.efectivo ? PaymentValidators.parseAmount(_cashController.text) : null,
     );
+    if (!mounted) return;
+    setState(() => _placing = false);
+    final order = result.order;
+    if (order == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo confirmar el pedido: ${result.error}')),
+      );
+      return;
+    }
 
     _clearCardFields();
     // Se reemplaza todo hasta el inicio: "atrás" ya no vuelve a pagar.
@@ -163,7 +164,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 final confirm = Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                   child: ElevatedButton.icon(
-                    onPressed: cart.isEmpty ? null : _confirmAndPay,
+                    onPressed: cart.isEmpty || _placing ? null : _confirmAndPay,
                     style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                     icon: const Icon(Icons.lock_outline),
                     label: Text('Confirmar y pagar · S/ ${cart.total.toStringAsFixed(2)}'),

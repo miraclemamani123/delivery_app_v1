@@ -117,6 +117,9 @@ void main() {
 
   testWidgets('los pedidos existentes no cambian si el negocio se suspende', (tester) async {
     await openHome(tester);
+    // Los pedidos de ejemplo son del Usuario Demo.
+    await SessionScope.read(tester.element(find.byType(Scaffold)))
+        .login('demo@quillaexpress.test', 'demo123');
     await repository.suspend('b1');
     Navigator.of(tester.element(find.byType(Scaffold)))
         .push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
