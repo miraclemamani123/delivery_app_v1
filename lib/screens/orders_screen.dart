@@ -6,6 +6,7 @@ import '../models/order.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/session_scope.dart';
+import 'order_tracking_screen.dart';
 
 /// Pedidos del usuario con sesión, leídos de la base de datos (los de ejemplo
 /// son del Usuario Demo).
@@ -97,6 +98,22 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
             ),
+            // Mientras el pedido está en curso, se puede seguir en el mapa.
+            if (order.deliveryLocation != null &&
+                (order.status == OrderStatus.enPreparacion ||
+                    order.status == OrderStatus.listo ||
+                    order.status == OrderStatus.enCamino))
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: order.id)),
+                  ),
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Seguir mi pedido'),
+                ),
+              ),
           ],
         ),
       ),

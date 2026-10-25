@@ -133,6 +133,15 @@ class Session extends ChangeNotifier {
   /// Pedidos del usuario con sesión (el más reciente primero).
   List<Order> get currentUserOrders => List.unmodifiable(_userOrders);
 
+  /// Vuelve a leer de la base los pedidos del usuario (por ejemplo, para ver
+  /// si el repartidor ya lo recogió).
+  Future<void> reloadOrders() async {
+    final user = _currentUser;
+    if (user == null) return;
+    _userOrders = await _orders.ordersOf(user.email);
+    notifyListeners();
+  }
+
   /// Guarda el pedido del carrito con su detalle y su pago, en una sola
   /// transacción. El número correlativo (QX-1043...) lo asigna la base.
   /// Devuelve el pedido guardado, o un mensaje si la base lo rechazó
