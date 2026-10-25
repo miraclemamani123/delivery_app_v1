@@ -152,6 +152,27 @@ la app ejecuta `assets/db/migrations/v2.sql`:
 Se probó con una base versión 1 con pedidos, detalle y pagos
 (`test/migration_test.dart`) y con la base real de la máquina de desarrollo.
 
+### 17. Ubicaciones para el mapa (versión 3)
+- `businesses` tiene `latitude` y `longitude`; `orders`, el punto de entrega
+  que el cliente marca en el mapa (`delivery_latitude` y `delivery_longitude`).
+- Son **opcionales** (los negocios registrados por usuarios y los pedidos
+  antiguos no tienen), pero **van juntas**: un CHECK no deja guardar solo una.
+  Otro CHECK revisa que estén en rango (latitud de −90 a 90, longitud de −180
+  a 180).
+- El punto de entrega **no cambia** después de confirmar el pedido (el trigger
+  `trg_orders_fixed_data` incluye las columnas nuevas).
+- La migración a la versión 3 es simple: como las columnas son opcionales,
+  basta `ALTER TABLE ... ADD COLUMN`, sin reconstruir tablas. También ubica
+  los datos de ejemplo.
+
+### 18. La posición del repartidor no se guarda: se calcula
+No hay GPS ni servidor, así que la posición del repartidor es **simulada**:
+desde la hora de "Recogido" (que ya está en `order_status_history`) avanza en
+línea recta del negocio al punto de entrega a 15 km/h. Como se puede calcular
+en cualquier momento, no hace falta guardar posiciones en la base. En una app
+real, el celular del repartidor enviaría su GPS a un servidor y se guardaría
+en una tabla de posiciones.
+
 ## Casos que la base rechaza (probados)
 
 | Intento | Qué responde la base |
@@ -171,5 +192,7 @@ Se probó con una base versión 1 con pedidos, detalle y pagos
 | Guardar un número de tarjeta | `table payments has no column named card_number` |
 | "Listo" o "En camino" sin repartidor | `CHECK constraint failed: courier_id IS NOT NULL ...` |
 | Cancelar un pedido ya recogido | Cambio de estado no permitido para este pedido |
+| Guardar solo la latitud de un negocio | `CHECK constraint failed: longitude BETWEEN -180 AND 180 ...` |
+| Cambiar el punto de entrega de un pedido | Los datos de un pedido confirmado no se modifican |
 | Editar un pago | Un pago registrado no se modifica |
 | Borrar un negocio con pedidos | `FOREIGN KEY constraint failed` |

@@ -38,6 +38,18 @@ Los favoritos y los pedidos de ejemplo son del Usuario Demo.
 Para probar los paneles: el del negocio con `fogon@quillaexpress.test` y el del
 repartidor con `carlos@quillaexpress.test` (los dos con clave `demo123`).
 
+## Mapa
+
+- El cliente marca en el mapa dónde entregar (en el pago) y sigue su pedido
+  desde **Mis Pedidos → "Seguir mi pedido"**.
+- El repartidor ve en cada entrega el negocio y, al marcar **"Recogido"**, la
+  casa del cliente y el recorrido.
+- Las calles vienen de **OpenStreetMap** y **necesitan internet**. Sin
+  conexión, el mapa muestra igual los puntos y el recorrido, sobre fondo liso.
+- Las ubicaciones de ejemplo son aproximadas (centro de Quillabamba). La
+  **posición del repartidor es simulada** (no hay GPS): avanza del negocio al
+  cliente a 15 km/h desde que lo recoge, en línea recta.
+
 ## Base de datos
 
 QuillaExpress usa una base de datos **SQLite incorporada**: es un archivo dentro
@@ -62,9 +74,9 @@ La primera vez que se abre la app se crean las tablas y se cargan los datos de
 ejemplo de `lib/data/mock_data.dart`. Las veces siguientes se usan los datos
 guardados.
 
-El esquema va en la **versión 2**. Si el archivo es de la versión 1, la app lo
-actualiza sola al abrirlo, sin perder datos
-([`assets/db/migrations/v2.sql`](assets/db/migrations/v2.sql)).
+El esquema va en la **versión 3**. Si el archivo es de una versión anterior, la
+app lo actualiza sola al abrirlo, sin perder datos
+([`assets/db/migrations/`](assets/db/migrations/)).
 
 ### Estados de un pedido
 

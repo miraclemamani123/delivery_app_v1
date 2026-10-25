@@ -51,6 +51,8 @@ erDiagram
         text status "pendiente | aprobado | rechazado | suspendido"
         text rejection_reason "obligatorio si rechazado"
         text applied_at
+        real latitude "mapa (opcional)"
+        real longitude "mapa (opcional)"
     }
     products {
         int id PK
@@ -90,6 +92,8 @@ erDiagram
         int estimated_min_minutes
         int estimated_max_minutes
         text created_at
+        real delivery_latitude "punto de entrega (opcional)"
+        real delivery_longitude "punto de entrega (opcional)"
     }
     order_items {
         int id PK
