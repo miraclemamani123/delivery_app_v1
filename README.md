@@ -35,6 +35,9 @@ cuenta, con la clave `demo123`, pero no aparecen en el login:
 
 Los favoritos y los pedidos de ejemplo son del Usuario Demo.
 
+Para probar los paneles: el del negocio con `fogon@quillaexpress.test` y el del
+repartidor con `carlos@quillaexpress.test` (los dos con clave `demo123`).
+
 ## Base de datos
 
 QuillaExpress usa una base de datos **SQLite incorporada**: es un archivo dentro
@@ -59,6 +62,20 @@ La primera vez que se abre la app se crean las tablas y se cargan los datos de
 ejemplo de `lib/data/mock_data.dart`. Las veces siguientes se usan los datos
 guardados.
 
+El esquema va en la **versión 2**. Si el archivo es de la versión 1, la app lo
+actualiza sola al abrirlo, sin perder datos
+([`assets/db/migrations/v2.sql`](assets/db/migrations/v2.sql)).
+
+### Estados de un pedido
+
+| Estado | Quién lo marca |
+|---|---|
+| En preparación | Se crea al pagar |
+| Listo para recoger | El negocio ("Pedido listo"); se asigna un repartidor |
+| En camino | El repartidor, al recogerlo en el negocio ("Marcar recogido") |
+| Entregado | El repartidor ("Marcar entregado") |
+| Cancelado | El negocio, solo antes de que lo recojan |
+
 ### Restablecer los datos de ejemplo
 
 En **Acerca de**, mantén presionado el texto **"Versión 1.0.0"** y confirma
@@ -67,7 +84,7 @@ cargan otra vez los datos de ejemplo, se cierra la sesión y se vacía el carrit
 
 También se puede cerrar la app y borrar el archivo `quillaexpress.db`.
 
-### Tablas
+### Tablas (10)
 
 | Tabla | Para qué existe |
 |---|---|
@@ -80,3 +97,4 @@ También se puede cerrar la app y borrar el archivo `quillaexpress.db`.
 | `orders` | Pedidos, cada uno de un solo negocio. Su id es el número QX-1043... |
 | `order_items` | Detalle del pedido, con nombre y precio copiados del momento de la compra. |
 | `payments` | Pago de cada pedido: método, monto, "paga con" y vuelto. Nunca datos de tarjeta. |
+| `order_status_history` | Cada cambio de estado del pedido con su hora (lo escriben triggers). |

@@ -18,6 +18,7 @@ El esquema está en `assets/db/schema.sql` y el diagrama en
 | `orders` | El pedido. Siempre de un solo negocio. |
 | `order_items` | El detalle del pedido, con nombre y precio copiados. |
 | `payments` | El pago del pedido. Sin datos de tarjeta. |
+| `order_status_history` | Cada cambio de estado del pedido, con su hora (para la línea de tiempo). |
 
 ## Decisiones, en palabras simples
 
@@ -39,8 +40,15 @@ SQLite no tiene ENUM, así que:
 - Toda solicitud **nace pendiente**.
 - El **motivo** es obligatorio si está rechazado, y no se permite si no lo está.
 
-Los pedidos funcionan igual: en preparación → en camino o cancelado;
-en camino → entregado o cancelado. Entregado y cancelado son finales.
+Los pedidos funcionan igual (esquema versión 2):
+- en preparación → **listo para recoger** (lo marca el negocio; en ese
+  momento se asigna el repartidor) o cancelado;
+- listo → **en camino** (el repartidor lo marca "Recogido" en el negocio) o
+  cancelado;
+- en camino → **entregado** (lo marca el repartidor).
+
+Una vez recogido ya no se cancela. Entregado y cancelado son finales. La
+base exige repartidor desde "listo" en adelante.
 
 ### 4. El número del pedido es su id
 `AUTOINCREMENT` nunca reutiliza un número, aunque se borre un pedido. Los
@@ -118,6 +126,32 @@ Los roles deciden qué pantallas se muestran. No es seguridad real: cualquiera
 con el archivo de la base podría abrirlo. Para un sistema real se necesitaría
 un servidor.
 
+### 15. El historial de estados lo escribe la base
+Cada vez que un pedido cambia de estado, un trigger guarda una fila en
+`order_status_history` con el estado y la hora. La app nunca escribe esa
+tabla: así no se puede "olvidar" un cambio, y el negocio, el repartidor y el
+cliente ven la misma línea de tiempo (Preparando 12:00 · Listo 12:15 ·
+En camino 12:25 · Entregado 12:45).
+
+### 16. Migraciones: la base evoluciona sin perder datos
+La versión del esquema se guarda en `PRAGMA user_version`. La versión 2
+agregó el estado "listo" y el historial. Al abrir una base de la versión 1,
+la app ejecuta `assets/db/migrations/v2.sql`:
+
+1. Como SQLite no permite cambiar un CHECK, se **reconstruye** la tabla
+   `orders`: se crea `orders_v2` con el CHECK nuevo, se copian todos los
+   pedidos, se borra la vieja y se renombra la nueva.
+2. Mientras tanto las **llaves foráneas están apagadas**: si no, borrar la
+   tabla vieja borraría en cascada el detalle y los pagos.
+3. Se activa `legacy_alter_table` para poder renombrar aunque otros triggers
+   mencionen `orders`.
+4. Todo va en **una transacción**: si algo falla, la base queda como estaba.
+5. Al terminar, `PRAGMA foreign_key_check` comprueba que no quedó ningún dato
+   huérfano.
+
+Se probó con una base versión 1 con pedidos, detalle y pagos
+(`test/migration_test.dart`) y con la base real de la máquina de desarrollo.
+
 ## Casos que la base rechaza (probados)
 
 | Intento | Qué responde la base |
@@ -135,6 +169,7 @@ un servidor.
 | 11 unidades en el pedido | Un pedido no puede tener más de 10 unidades |
 | Vuelto mal calculado | `CHECK constraint failed: CASE method ...` |
 | Guardar un número de tarjeta | `table payments has no column named card_number` |
-| "En camino" sin repartidor | `CHECK constraint failed: courier_id IS NOT NULL ...` |
+| "Listo" o "En camino" sin repartidor | `CHECK constraint failed: courier_id IS NOT NULL ...` |
+| Cancelar un pedido ya recogido | Cambio de estado no permitido para este pedido |
 | Editar un pago | Un pago registrado no se modifica |
 | Borrar un negocio con pedidos | `FOREIGN KEY constraint failed` |

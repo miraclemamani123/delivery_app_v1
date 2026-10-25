@@ -17,6 +17,7 @@ erDiagram
     orders ||--|{ order_items : "contiene"
     products |o--o{ order_items : "se copia en"
     orders ||--|| payments : "se paga con"
+    orders ||--|{ order_status_history : "registra"
 
     users {
         int id PK
@@ -78,9 +79,9 @@ erDiagram
         int id PK "número correlativo: QX-1043"
         int customer_user_id FK
         int business_id FK "un solo negocio"
-        int courier_id FK "puede ir vacío"
+        int courier_id FK "se asigna al marcarlo listo"
         text business_name "copia"
-        text status "en_preparacion | en_camino | entregado | cancelado"
+        text status "en_preparacion | listo | en_camino | entregado | cancelado"
         text delivery_address
         text delivery_reference
         int subtotal_cents
@@ -107,6 +108,12 @@ erDiagram
         int change_cents "vuelto (solo efectivo)"
         text paid_at
     }
+    order_status_history {
+        int id PK
+        int order_id FK
+        text status "estado al que pasó"
+        text changed_at "hora del cambio"
+    }
 ```
 
 ## Cómo leer las relaciones
@@ -119,8 +126,23 @@ erDiagram
 | categories 1 — 0..N businesses | Cada negocio pertenece a una categoría. |
 | businesses 1 — 0..N products | Cada producto es de un solo negocio. |
 | businesses 1 — 0..N orders | Cada pedido es de **un solo** negocio. |
-| couriers 0..1 — 0..N orders | Un pedido puede no tener repartidor todavía. |
+| couriers 0..1 — 0..N orders | Un pedido no tiene repartidor hasta que el negocio lo marca "listo". |
 | orders 1 — 1..N order_items | Un pedido tiene al menos un producto. |
 | products 0..1 — 0..N order_items | El detalle guarda una copia; si el producto se borra, queda la copia. |
 | orders 1 — 1 payments | Cada pedido tiene un pago. |
+| orders 1 — 1..N order_status_history | Cada cambio de estado del pedido queda registrado con su hora (lo escriben triggers). |
+
+## Estados del pedido (esquema versión 2)
+
+```mermaid
+stateDiagram-v2
+    [*] --> en_preparacion : el cliente paga
+    en_preparacion --> listo : negocio "Pedido listo" (se asigna repartidor)
+    en_preparacion --> cancelado : negocio
+    listo --> en_camino : repartidor "Recogido"
+    listo --> cancelado : negocio
+    en_camino --> entregado : repartidor "Entregado"
+    entregado --> [*]
+    cancelado --> [*]
+```
 | users N — N businesses (favorites) | Un usuario marca varios negocios y un negocio es favorito de varios usuarios. |
