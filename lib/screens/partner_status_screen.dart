@@ -16,19 +16,25 @@ import 'courier_panel_screen.dart';
 /// en revisión, rechazada (con motivo), aprobada o suspendida.
 /// Solo para los roles negocio y repartidor.
 class PartnerStatusScreen extends StatelessWidget {
-  const PartnerStatusScreen({super.key});
+  /// false cuando se abre desde el propio panel ("Datos de mi solicitud"),
+  /// para no abrir un panel encima de otro.
+  final bool showPanelButton;
+
+  const PartnerStatusScreen({super.key, this.showPanelButton = true});
 
   @override
   Widget build(BuildContext context) {
-    return const RoleGuard(
-      allowed: {UserRole.negocio, UserRole.repartidor},
-      child: _PartnerStatusView(),
+    return RoleGuard(
+      allowed: const {UserRole.negocio, UserRole.repartidor},
+      child: _PartnerStatusView(showPanelButton: showPanelButton),
     );
   }
 }
 
 class _PartnerStatusView extends StatelessWidget {
-  const _PartnerStatusView();
+  final bool showPanelButton;
+
+  const _PartnerStatusView({required this.showPanelButton});
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +42,9 @@ class _PartnerStatusView extends StatelessWidget {
     final application = PartnerScope.of(context).applicationOf(user.email);
 
     return Scaffold(
-      appBar: AppBar(title: Text(user.role == UserRole.negocio ? 'Mi negocio' : 'Mi solicitud de repartidor')),
+      appBar: AppBar(
+        title: Text(user.role == UserRole.negocio ? 'Mi solicitud de negocio' : 'Mi solicitud de repartidor'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: ResponsiveCenter(
@@ -51,7 +59,7 @@ class _PartnerStatusView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _statusMessage(context, application, user.role),
-                    if (application.status == ApplicationStatus.aprobado) ...[
+                    if (showPanelButton && application.status == ApplicationStatus.aprobado) ...[
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
                         onPressed: () => Navigator.push(

@@ -12,6 +12,7 @@ import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
 import '../widgets/session_scope.dart';
 import 'orders_screen.dart';
+import 'partner_status_screen.dart';
 
 /// Panel del repartidor: pestañas En camino (entregas pendientes) e Historial.
 /// Solo el rol repartidor, y solo si su cuenta está aprobada.
@@ -67,7 +68,7 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Tu cuenta de repartidor no está activa. Revisa el estado de tu solicitud.',
+              'Tu cuenta de repartidor no está activa. Revisa el estado de tu solicitud en "Mi solicitud".',
               textAlign: TextAlign.center,
             ),
           ),
@@ -82,6 +83,21 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Mis entregas'),
+            actions: [
+              IconButton(
+                tooltip: 'Datos de mi solicitud',
+                icon: const Icon(Icons.assignment_outlined),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PartnerStatusScreen(showPanelButton: false)),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Actualizar entregas',
+                icon: const Icon(Icons.refresh),
+                onPressed: _panel.loadOrders,
+              ),
+            ],
             bottom: TabBar(
               // Sobre el AppBar verde, las pestañas usan el color de texto del AppBar.
               labelColor: onPrimary,

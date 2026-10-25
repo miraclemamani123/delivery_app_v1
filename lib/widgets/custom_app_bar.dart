@@ -5,9 +5,9 @@ import '../screens/login_screen.dart';
 import '../models/user.dart';
 import '../screens/admin_panel_screen.dart';
 import '../screens/orders_screen.dart';
-import '../screens/partner_status_screen.dart';
 import '../screens/register_screen.dart';
 import 'cart_icon_button.dart';
+import 'partner_scope.dart';
 import 'role_guard.dart';
 import 'session_scope.dart';
 
@@ -88,9 +88,10 @@ class _AuthButtons extends StatelessWidget {
   Future<void> _openAuthScreen(BuildContext context, Widget screen) async {
     final navigator = Navigator.of(context);
     final session = SessionScope.read(context);
+    final partners = PartnerScope.read(context);
     final loggedIn = await navigator.push<bool>(MaterialPageRoute(builder: (_) => screen));
     final user = session.currentUser;
-    if (loggedIn == true && user != null) openRoleHome(navigator, user);
+    if (loggedIn == true && user != null) openRoleHome(navigator, user, partners);
   }
 
   @override
@@ -146,7 +147,8 @@ class _UserMenu extends StatelessWidget {
       case _UserAction.adminPanel:
         Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelScreen()));
       case _UserAction.myApplication:
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const PartnerStatusScreen()));
+        final home = partnerHome(SessionScope.read(context).currentUser!, PartnerScope.read(context));
+        Navigator.push(context, MaterialPageRoute(builder: (_) => home.screen));
       case _UserAction.logout:
         SessionScope.read(context).logout();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -194,13 +196,17 @@ class _UserMenu extends StatelessWidget {
             ),
           ),
         if (user.role == UserRole.negocio || user.role == UserRole.repartidor)
-          const PopupMenuItem(
+          // "Mi negocio" / "Mis entregas" si ya fue aprobado; si no, "Mi solicitud".
+          PopupMenuItem(
             value: _UserAction.myApplication,
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.assignment_outlined),
-              title: Text('Mi solicitud'),
-            ),
+            child: Builder(builder: (context) {
+              final home = partnerHome(user, PartnerScope.of(context));
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(home.icon),
+                title: Text(home.label),
+              );
+            }),
           ),
         const PopupMenuItem(
           value: _UserAction.logout,

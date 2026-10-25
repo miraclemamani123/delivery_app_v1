@@ -14,6 +14,7 @@ import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
 import '../widgets/session_scope.dart';
 import 'orders_screen.dart';
+import 'partner_status_screen.dart';
 import 'product_form_screen.dart';
 
 /// Panel del negocio, en tres secciones:
@@ -105,7 +106,7 @@ class _BusinessPanelViewState extends State<_BusinessPanelView> {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Tu negocio no está activo. Revisa el estado de tu solicitud en "Mi negocio".',
+              'Tu negocio no está activo. Revisa el estado de tu solicitud en "Mi solicitud".',
               textAlign: TextAlign.center,
             ),
           ),
@@ -145,6 +146,14 @@ class _BusinessPanelViewState extends State<_BusinessPanelView> {
             appBar: AppBar(
               title: Text(_panel.business!.name),
               actions: [
+                IconButton(
+                  tooltip: 'Datos de mi solicitud',
+                  icon: const Icon(Icons.assignment_outlined),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PartnerStatusScreen(showPanelButton: false)),
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Actualizar pedidos',
                   icon: const Icon(Icons.refresh),
