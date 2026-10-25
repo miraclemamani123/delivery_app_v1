@@ -22,8 +22,8 @@ enum PaymentMethod {
   const PaymentMethod(this.label);
 }
 
-/// Un pedido. Los de ejemplo vienen de mock_data.dart; los nuevos se crean
-/// al confirmar el pago. Nunca guarda datos de tarjeta.
+/// Un pedido, guardado en las tablas orders, order_items y payments.
+/// Nunca guarda datos de tarjeta.
 class Order {
   final String id;
   final String businessName;
@@ -32,10 +32,11 @@ class Order {
   final double total;
   final OrderStatus status;
 
-  // Datos del checkout (los pedidos de ejemplo no los tienen).
+  // Datos del checkout.
   final PaymentMethod? paymentMethod;
   final String? address;
   final String? estimatedTime; // ej. "30-40 min"
+  final double? cashGiven; // "paga con", solo para pagos en efectivo
   final double? changeDue; // vuelto, solo para pagos en efectivo
 
   const Order({
@@ -48,6 +49,7 @@ class Order {
     this.paymentMethod,
     this.address,
     this.estimatedTime,
+    this.cashGiven,
     this.changeDue,
   });
 }

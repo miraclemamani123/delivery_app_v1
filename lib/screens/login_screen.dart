@@ -228,9 +228,9 @@ class _DemoAccounts extends StatelessWidget {
             dense: true,
             contentPadding: EdgeInsets.zero,
             title: Text(user.email),
-            subtitle: Text('${user.role.label} · clave: ${user.password}'),
+            subtitle: Text('${user.role.label} · clave: ${user.password!}'),
             trailing: const Icon(Icons.login, size: 18),
-            onTap: () => onSelected(user.email, user.password),
+            onTap: () => onSelected(user.email, user.password!),
           ),
       ],
     );

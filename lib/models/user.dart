@@ -12,20 +12,22 @@ enum UserRole {
   const UserRole(this.label);
 }
 
-/// Usuario de la sesión simulada. Vive solo en memoria: al cerrar la app
-/// se pierde (no hay base de datos).
+/// Usuario de la app. Se guarda en la tabla users (la clave, solo como hash).
 class User {
   final String name;
   final String email;
   final String phone;
-  final String password;
+
+  /// Solo en las cuentas de ejemplo de mock_data.dart (se cargan a la base y
+  /// se muestran en el login). Los usuarios leídos de la base no la traen.
+  final String? password;
   final UserRole role;
 
   const User({
     required this.name,
     required this.email,
     required this.phone,
-    required this.password,
+    this.password,
     this.role = UserRole.cliente,
   });
 

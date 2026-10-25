@@ -14,6 +14,8 @@ import 'package:app_delivey/screens/orders_screen.dart';
 import 'package:app_delivey/widgets/cart_scope.dart';
 import 'package:app_delivey/widgets/partner_scope.dart';
 
+import 'helpers/test_database.dart';
+
 void main() {
   const fogon = 'Restaurante El Fogón Quillabambino'; // b1, aprobado
   const juguera = 'Juguería La Cocona Feliz'; // b5, pendiente y sin productos
@@ -27,7 +29,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const QuillaExpressApp());
+    await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
     final context = tester.element(find.byType(Scaffold));
     repository = PartnerScope.read(context);
     cart = CartScope.read(context);

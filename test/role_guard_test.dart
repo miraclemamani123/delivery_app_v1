@@ -13,6 +13,8 @@ import 'package:app_delivey/screens/application_detail_screen.dart';
 import 'package:app_delivey/screens/partner_status_screen.dart';
 import 'package:app_delivey/widgets/session_scope.dart';
 
+import 'helpers/test_database.dart';
+
 void main() {
   // Cuentas de ejemplo de mock_data.dart (null = sin sesión).
   const accounts = <String, String?>{
@@ -31,7 +33,7 @@ void main() {
 
   /// Abre la app con la cuenta indicada y empuja [screen].
   Future<Session> openAs(WidgetTester tester, String? email, Widget screen) async {
-    await tester.pumpWidget(const QuillaExpressApp());
+    await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
     final context = tester.element(find.byType(Scaffold));
     final session = SessionScope.read(context);
     if (email != null) session.login(email, passwords[email]!);

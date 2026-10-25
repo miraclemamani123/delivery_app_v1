@@ -33,11 +33,13 @@ CREATE TABLE users (
                 CHECK (phone GLOB '9[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),
   role          TEXT NOT NULL DEFAULT 'cliente'
                 CHECK (role IN ('cliente', 'negocio', 'repartidor', 'superadmin')),
-  -- Nunca la clave: solo su hash (SHA-256 en hexadecimal) y una sal aleatoria.
+  -- Nunca la clave: solo su hash PBKDF2-SHA256 (hexadecimal), una sal
+  -- aleatoria y las iteraciones usadas (permite subirlas sin romper claves viejas).
   password_hash TEXT NOT NULL
                 CHECK (length(password_hash) = 64 AND password_hash NOT GLOB '*[^0-9a-f]*'),
   password_salt TEXT NOT NULL
                 CHECK (length(password_salt) = 32 AND password_salt NOT GLOB '*[^0-9a-f]*'),
+  password_iterations INTEGER NOT NULL CHECK (password_iterations > 0),
   created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
                 CHECK (created_at = datetime(created_at))
 );

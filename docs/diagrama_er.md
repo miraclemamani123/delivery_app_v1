@@ -26,6 +26,7 @@ erDiagram
         text role "cliente | negocio | repartidor | superadmin"
         text password_hash "PBKDF2-SHA256"
         text password_salt
+        int password_iterations
         text created_at
     }
     categories {

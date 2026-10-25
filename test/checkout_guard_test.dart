@@ -14,6 +14,8 @@ import 'package:app_delivey/screens/login_screen.dart';
 import 'package:app_delivey/widgets/cart_scope.dart';
 import 'package:app_delivey/widgets/session_scope.dart';
 
+import 'helpers/test_database.dart';
+
 void main() {
   late Cart cart;
 
@@ -23,7 +25,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const QuillaExpressApp());
+    await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
     final fogon = MockData.businesses[0];
     cart = CartScope.read(tester.element(find.byType(Scaffold)));
     cart.add(fogon.products[0], fogon, quantity: 2);

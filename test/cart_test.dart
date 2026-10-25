@@ -12,6 +12,8 @@ import 'package:app_delivey/models/product.dart';
 import 'package:app_delivey/screens/product_detail_screen.dart';
 import 'package:app_delivey/widgets/cart_scope.dart';
 
+import 'helpers/test_database.dart';
+
 void main() {
   final fogon = MockData.businesses[0]; // envío S/ 4.00
   final panaderia = MockData.businesses[1]; // envío S/ 3.00
@@ -197,7 +199,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(const QuillaExpressApp());
+      await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
       final context = tester.element(find.byType(Scaffold));
       final cart = CartScope.read(context)..add(chicharron, fogon, quantity: 2);
       Navigator.of(context).push(MaterialPageRoute(

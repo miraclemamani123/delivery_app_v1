@@ -76,7 +76,14 @@ guarda el método, el monto, el "paga con" y el vuelto.
 ### 10. Claves con hash y sal
 Nunca se guarda la clave. Se guarda:
 - una **sal**: un valor aleatorio distinto para cada usuario, y
-- el **hash** PBKDF2-SHA256 de la clave con esa sal (muchas vueltas de SHA-256).
+- el **hash** PBKDF2-SHA256 de la clave con esa sal (muchas vueltas de SHA-256), y
+- las **iteraciones** usadas.
+
+Se eligieron **100 000 iteraciones**: en la máquina de desarrollo el hash
+tarda unos 0,37 s en modo debug, así un login tarda menos de 0,5 s. El cálculo
+corre en otro *isolate* (otro hilo de Dart) para no congelar la pantalla. Como
+las iteraciones se guardan por usuario, se pueden subir en el futuro sin romper
+las claves ya guardadas.
 
 Con la sal, dos personas con la misma clave tienen hashes distintos. Con las
 muchas vueltas, adivinar claves por fuerza bruta es lento. Un CHECK rechaza
@@ -101,8 +108,10 @@ así que no se duplicaron.
 
 ### 13. Compatible con versiones antiguas de SQLite
 No se usan tablas STRICT ni funciones nuevas. Además, la app trae su propio
-SQLite (`sqlite3_flutter_libs`), así funciona igual en Ubuntu y en las PCs de
-la universidad con Windows.
+SQLite: el paquete `sqlite3` (versión 3.x) lo compila e incluye dentro de la
+app, así funciona igual en Ubuntu y en las PCs de la universidad con Windows,
+aunque no tengan SQLite instalado. (El paquete `sqlite3_flutter_libs` que se
+usaba antes para esto quedó obsoleto con `sqlite3` 3.x.)
 
 ### 14. Los roles son solo de interfaz
 Los roles deciden qué pantallas se muestran. No es seguridad real: cualquiera

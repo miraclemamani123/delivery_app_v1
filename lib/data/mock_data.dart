@@ -1,6 +1,8 @@
 // lib/data/mock_data.dart
 //
 // Datos de ejemplo de la app. Negocios, direcciones y pedidos son ficticios.
+// Se cargan a la base de datos la primera vez que se abre la app (o al
+// restablecer los datos de ejemplo desde Acerca de); ver SampleDataLoader.
 //
 // maxPerOrder: máximo de unidades por pedido de cada producto. Si no se
 // indica, se usa AppLimits.defaultMaxPerProduct (ej. el café de p14).
@@ -42,6 +44,46 @@ class MockData {
       email: 'repartidor@quillaexpress.test',
       phone: '900000020',
       password: 'repartidor123',
+      role: UserRole.repartidor,
+    ),
+  ];
+
+  /// Cuentas de los responsables de los negocios y repartidores de ejemplo.
+  /// Existen en la base, pero no se muestran en "Cuentas de prueba" del login.
+  static const List<User> partnerUsers = [
+    User(
+      name: 'Jorge Demo',
+      email: 'fogon@quillaexpress.test',
+      phone: '900000101',
+      password: 'demo123',
+      role: UserRole.negocio,
+    ),
+    User(
+      name: 'Elena Demo',
+      email: 'selvadorada@quillaexpress.test',
+      phone: '900000102',
+      password: 'demo123',
+      role: UserRole.negocio,
+    ),
+    User(
+      name: 'Marco Demo',
+      email: 'fruteria@quillaexpress.test',
+      phone: '900000103',
+      password: 'demo123',
+      role: UserRole.negocio,
+    ),
+    User(
+      name: 'Lucía Demo',
+      email: 'farmacia@quillaexpress.test',
+      phone: '900000104',
+      password: 'demo123',
+      role: UserRole.negocio,
+    ),
+    User(
+      name: 'Carlos Demo',
+      email: 'carlos@quillaexpress.test',
+      phone: '900000201',
+      password: 'demo123',
       role: UserRole.repartidor,
     ),
   ];
@@ -353,8 +395,13 @@ class MockData {
     ),
   ];
 
+  /// Dueño de los favoritos y pedidos de ejemplo: el Usuario Demo.
+  static const String sampleCustomerEmail = 'demo@quillaexpress.test';
   static const List<String> favoriteBusinessIds = ['b1', 'b3'];
 
+  /// Pedidos de ejemplo del Usuario Demo. Los que están en camino o entregados
+  /// se asignan al repartidor aprobado de ejemplo (r1).
+  static const String sampleCourierId = 'r1';
   static const List<Order> orders = [
     Order(
       id: 'QX-1042',
@@ -363,6 +410,8 @@ class MockData {
       items: ['2 x Chicharrón de Cerdo', '1 x Jugo de Cocona'],
       total: 46.00,
       status: OrderStatus.enCamino,
+      paymentMethod: PaymentMethod.yapePlin,
+      estimatedTime: '30-40 min',
     ),
     Order(
       id: 'QX-1038',
@@ -371,6 +420,10 @@ class MockData {
       items: ['6 x Pan de Yuca', '1 x Queque de Plátano'],
       total: 26.00,
       status: OrderStatus.entregado,
+      paymentMethod: PaymentMethod.efectivo,
+      estimatedTime: '20-30 min',
+      cashGiven: 30.00,
+      changeDue: 4.00,
     ),
     Order(
       id: 'QX-1031',
@@ -379,6 +432,8 @@ class MockData {
       items: ['1 x Alcohol en Gel 250ml'],
       total: 10.00,
       status: OrderStatus.cancelado,
+      paymentMethod: PaymentMethod.tarjeta,
+      estimatedTime: '15-25 min',
     ),
   ];
 
