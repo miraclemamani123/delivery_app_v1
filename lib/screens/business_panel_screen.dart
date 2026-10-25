@@ -191,7 +191,13 @@ class _ReceivedOrderCard extends StatelessWidget {
                     ? order.paymentMethod!.label
                     : '${order.paymentMethod!.label} · vuelto S/ ${order.changeDue!.toStringAsFixed(2)}',
               ),
-            if (order.courierName != null) _Detail(icon: Icons.delivery_dining, text: 'Repartidor: ${order.courierName}'),
+            if (order.courierName != null)
+              _Detail(
+                icon: Icons.delivery_dining,
+                text: order.status == OrderStatus.enCamino
+                    ? 'Repartidor: ${order.courierName} (marca la entrega desde su panel)'
+                    : 'Repartidor: ${order.courierName}',
+              ),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
@@ -229,17 +235,13 @@ class _ReceivedOrderCard extends StatelessWidget {
           icon: const Icon(Icons.delivery_dining),
           label: const Text('Enviar con repartidor'),
         ),
-      OrderStatus.entregado => ElevatedButton.icon(
-          onPressed: () => _change(context, next),
-          icon: const Icon(Icons.check),
-          label: const Text('Marcar entregado'),
-        ),
       OrderStatus.cancelado => TextButton(
           onPressed: () => _cancel(context),
           style: TextButton.styleFrom(foregroundColor: errorColor),
           child: const Text('Cancelar pedido'),
         ),
-      OrderStatus.enPreparacion => const SizedBox.shrink(),
+      // "Entregado" lo marca el repartidor desde su panel.
+      OrderStatus.enPreparacion || OrderStatus.entregado => const SizedBox.shrink(),
     };
   }
 

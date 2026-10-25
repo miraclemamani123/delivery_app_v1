@@ -1,0 +1,305 @@
+// lib/screens/courier_panel_screen.dart
+
+import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
+import '../models/courier_panel.dart';
+import '../models/order.dart';
+import '../models/user.dart';
+import '../widgets/app_state_scope.dart';
+import '../widgets/partner_scope.dart';
+import '../widgets/responsive_center.dart';
+import '../widgets/role_guard.dart';
+import '../widgets/session_scope.dart';
+import 'orders_screen.dart';
+
+/// Panel del repartidor: pestañas En camino (entregas pendientes) e Historial.
+/// Solo el rol repartidor, y solo si su cuenta está aprobada.
+class CourierPanelScreen extends StatelessWidget {
+  const CourierPanelScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const RoleGuard(
+      allowed: {UserRole.repartidor},
+      child: _CourierPanelView(),
+    );
+  }
+}
+
+class _CourierPanelView extends StatefulWidget {
+  const _CourierPanelView();
+
+  @override
+  State<_CourierPanelView> createState() => _CourierPanelViewState();
+}
+
+class _CourierPanelViewState extends State<_CourierPanelView> {
+  late final CourierPanel _panel;
+
+  @override
+  void initState() {
+    super.initState();
+    _panel = CourierPanel(
+      AppStateScope.read(context).database,
+      PartnerScope.read(context),
+      courierEmail: SessionScope.read(context).currentUser!.email,
+    );
+    _panel.loadOrders();
+  }
+
+  @override
+  void dispose() {
+    _panel.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Se reconstruye si el super admin suspende al repartidor.
+    PartnerScope.of(context);
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
+
+    if (!_panel.isApproved) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Mis entregas')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Tu cuenta de repartidor no está activa. Revisa el estado de tu solicitud.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: _panel,
+      builder: (context, _) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Mis entregas'),
+            bottom: TabBar(
+              // Sobre el AppBar verde, las pestañas usan el color de texto del AppBar.
+              labelColor: onPrimary,
+              unselectedLabelColor: onPrimary.withValues(alpha: 0.92),
+              indicatorColor: onPrimary,
+              tabs: [
+                Tab(
+                  icon: const Icon(Icons.delivery_dining),
+                  child: Badge(
+                    isLabelVisible: _panel.activeDeliveries.isNotEmpty,
+                    label: Text('${_panel.activeDeliveries.length}'),
+                    offset: const Offset(14, -4),
+                    child: const Text('En camino'),
+                  ),
+                ),
+                const Tab(icon: Icon(Icons.history), text: 'Historial'),
+              ],
+            ),
+          ),
+          body: TabBarView(
+            children: [
+              _DeliveriesList(
+                panel: _panel,
+                orders: _panel.activeDeliveries,
+                emptyText: 'No tienes entregas por ahora. Cuando un negocio envíe un pedido, '
+                    'te aparecerá aquí.',
+              ),
+              _DeliveriesList(
+                panel: _panel,
+                orders: _panel.history,
+                emptyText: 'Todavía no tienes entregas terminadas.',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeliveriesList extends StatelessWidget {
+  final CourierPanel panel;
+  final List<Order> orders;
+  final String emptyText;
+
+  const _DeliveriesList({required this.panel, required this.orders, required this.emptyText});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return RefreshIndicator(
+      onRefresh: panel.loadOrders,
+      child: ResponsiveCenter(
+        maxWidth: 720,
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            if (orders.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  emptyText,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            for (final order in orders) _DeliveryCard(panel: panel, order: order),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DeliveryCard extends StatelessWidget {
+  final CourierPanel panel;
+  final Order order;
+
+  const _DeliveryCard({required this.panel, required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final toCollect = CourierPanel.amountToCollect(order);
+    final isActive = order.status == OrderStatus.enCamino;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Pedido ${order.id}',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                OrderStatusLabel(status: order.status),
+              ],
+            ),
+            Text(order.date, style: theme.textTheme.bodySmall),
+            const Divider(height: 20),
+            _Step(
+              icon: Icons.storefront,
+              title: 'Recoge en ${order.businessName}',
+              text: order.businessAddress ?? '-',
+            ),
+            const SizedBox(height: 8),
+            _Step(
+              icon: Icons.place_outlined,
+              title: 'Entrega a ${order.customerName ?? 'el cliente'}',
+              text: order.address ?? '-',
+            ),
+            const SizedBox(height: 8),
+            for (final item in order.items) Text(item, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 8),
+            // Lo más importante en la puerta: si hay que cobrar o no.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: (toCollect != null ? AppColors.secondary : AppColors.primary).withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                _paymentNote(order, toCollect),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: toCollect != null ? AppColors.secondaryText : AppColors.primary,
+                ),
+              ),
+            ),
+            if (isActive) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton.icon(
+                  onPressed: () => _markDelivered(context),
+                  icon: const Icon(Icons.check),
+                  label: const Text('Marcar entregado'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Qué hacer con el pago en la puerta (o qué pasó, si ya terminó).
+  static String _paymentNote(Order order, double? toCollect) {
+    final change = order.changeDue != null && order.changeDue! > 0
+        ? ' · vuelto S/ ${order.changeDue!.toStringAsFixed(2)}'
+        : '';
+    return switch (order.status) {
+      OrderStatus.cancelado => 'Pedido cancelado: no se cobró.',
+      OrderStatus.entregado => toCollect != null
+          ? 'Cobrado S/ ${toCollect.toStringAsFixed(2)} en efectivo$change'
+          : 'Pagado con ${order.paymentMethod?.label ?? '-'}',
+      _ => toCollect != null
+          ? 'Cobrar S/ ${toCollect.toStringAsFixed(2)} en efectivo${change.replaceFirst('vuelto', 'llevar vuelto')}'
+          : 'Ya pagado (${order.paymentMethod?.label ?? '-'}). No cobres nada.',
+    };
+  }
+
+  Future<void> _markDelivered(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Entregar el pedido ${order.id}'),
+        content: Text(
+          CourierPanel.amountToCollect(order) != null
+              ? '¿Ya entregaste el pedido y cobraste S/ ${order.total.toStringAsFixed(2)}?'
+              : '¿Ya entregaste el pedido al cliente?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Todavía no')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Sí, entregado')),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await panel.markDelivered(order);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Pedido ${order.id} entregado. ¡Buen trabajo!')));
+  }
+}
+
+class _Step extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+
+  const _Step({required this.icon, required this.title, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              Text(text, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

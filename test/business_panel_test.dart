@@ -277,7 +277,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pedido $id en camino con Carlos Demo.'), findsOneWidget);
-      expect(find.text('Repartidor: Carlos Demo'), findsNWidgets(2)); // QX-1042 y el nuevo
+      // QX-1042 y el nuevo; "Entregado" lo marca el repartidor.
+      expect(find.text('Repartidor: Carlos Demo (marca la entrega desde su panel)'), findsNWidgets(2));
+      expect(find.text('Marcar entregado'), findsNothing);
     });
   });
 }

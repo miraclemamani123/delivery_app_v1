@@ -2,12 +2,16 @@
 //
 // Panel del repartidor: ve los pedidos que le asignaron y marca "Entregado".
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:app_delivey/main.dart';
 import 'package:app_delivey/models/app_state.dart';
 import 'package:app_delivey/models/business_panel.dart';
 import 'package:app_delivey/models/courier_panel.dart';
 import 'package:app_delivey/models/order.dart';
+import 'package:app_delivey/screens/courier_panel_screen.dart';
+import 'package:app_delivey/screens/partner_status_screen.dart';
 
 import 'helpers/test_database.dart';
 
@@ -114,5 +118,60 @@ void main() {
     await state.partners.suspend('r1');
     expect(carlos.isApproved, isFalse);
     expect(await carlos.markDelivered(carlos.activeDeliveries.single), 'Tu cuenta de repartidor no está activa');
+  });
+
+  group('pantallas', () {
+    Future<void> openAs(WidgetTester tester, String email, String password, Widget screen) async {
+      tester.view.physicalSize = const Size(500, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await state.session.login(email, password);
+      await tester.pumpWidget(QuillaExpressApp(state: state));
+      Navigator.of(tester.element(find.byType(Scaffold).first))
+          .push(MaterialPageRoute(builder: (_) => screen));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('"Mi solicitud" de un repartidor aprobado abre sus entregas', (tester) async {
+      await openAs(tester, 'carlos@quillaexpress.test', 'demo123', const PartnerStatusScreen());
+      await tester.tap(find.text('Ver mis entregas'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CourierPanelScreen), findsOneWidget);
+      expect(find.text('Pedido QX-1042'), findsOneWidget);
+      expect(find.text('Recoge en Restaurante El Fogón Quillabambino'), findsOneWidget);
+      expect(find.text('Ya pagado (Yape / Plin). No cobres nada.'), findsOneWidget);
+    });
+
+    testWidgets('un repartidor pendiente no ve el botón', (tester) async {
+      await openAs(tester, 'repartidor@quillaexpress.test', 'repartidor123', const PartnerStatusScreen());
+      expect(find.text('Ver mis entregas'), findsNothing);
+    });
+
+    testWidgets('un negocio no puede abrir el panel del repartidor', (tester) async {
+      await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const CourierPanelScreen());
+      expect(find.text('Acceso restringido'), findsWidgets);
+    });
+
+    testWidgets('marcar entregado pide confirmación y lo pasa al historial', (tester) async {
+      final id = await dispatchedOrder();
+      await openAs(tester, 'carlos@quillaexpress.test', 'demo123', const CourierPanelScreen());
+      expect(find.text('Cobrar S/ 40.00 en efectivo · llevar vuelto S/ 10.00'), findsOneWidget);
+
+      await tester.tap(find.text('Marcar entregado').first); // el más reciente primero
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sí, entregado'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pedido $id entregado. ¡Buen trabajo!'), findsOneWidget);
+      expect(find.text('Pedido $id'), findsNothing); // ya no está en "En camino"
+      await tester.tap(find.text('Historial'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido $id'), findsOneWidget);
+      // En el historial el pago se cuenta en pasado.
+      expect(find.text('Cobrado S/ 40.00 en efectivo · vuelto S/ 10.00'), findsOneWidget);
+      expect(find.textContaining('Cobrar S/'), findsNothing);
+    });
   });
 }

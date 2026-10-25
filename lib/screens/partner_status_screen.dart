@@ -10,6 +10,7 @@ import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
 import '../widgets/session_scope.dart';
 import 'business_panel_screen.dart';
+import 'courier_panel_screen.dart';
 
 /// Estado de la solicitud del negocio o repartidor con sesión:
 /// en revisión, rechazada (con motivo), aprobada o suspendida.
@@ -50,16 +51,20 @@ class _PartnerStatusView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _statusMessage(context, application, user.role),
-                    if (user.role == UserRole.negocio && application.status == ApplicationStatus.aprobado) ...[
+                    if (application.status == ApplicationStatus.aprobado) ...[
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
                         onPressed: () => Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const BusinessPanelScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => user.role == UserRole.negocio
+                                ? const BusinessPanelScreen()
+                                : const CourierPanelScreen(),
+                          ),
                         ),
                         style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                        icon: const Icon(Icons.storefront),
-                        label: const Text('Abrir panel del negocio'),
+                        icon: Icon(user.role == UserRole.negocio ? Icons.storefront : Icons.delivery_dining),
+                        label: Text(user.role == UserRole.negocio ? 'Abrir panel del negocio' : 'Ver mis entregas'),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -75,7 +80,7 @@ class _PartnerStatusView extends StatelessWidget {
     final style = AppStatusColors.of(context).forApplication(application.status);
     final approvedText = role == UserRole.negocio
         ? 'Tu negocio está activo. Atiende tus pedidos y administra tus productos desde el panel.'
-        : 'Panel próximamente. Pronto podrás ver y aceptar entregas desde aquí.';
+        : 'Tu cuenta está activa. Los negocios te asignan pedidos al enviarlos; míralos en tus entregas.';
 
     return switch (application.status) {
       ApplicationStatus.pendiente => _StatusMessage(
