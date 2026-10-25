@@ -6,8 +6,10 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/payment_validators.dart';
 import '../data/mock_data.dart';
 import '../models/cart.dart';
+import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/user.dart';
+import '../widgets/app_map.dart';
 import '../widgets/cart_scope.dart';
 import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
@@ -87,6 +89,9 @@ class _CheckoutScreenState extends State<_CheckoutView> {
   // Mientras se guarda el pedido, el botón de pagar queda deshabilitado.
   bool _placing = false;
 
+  // Punto de entrega en el mapa; empieza en el de ejemplo (ficticio).
+  GeoPoint _deliveryPoint = MockData.sampleDeliveryLocation;
+
   void _clearCardFields() {
     _cardNumberController.clear();
     _cardExpiryController.clear();
@@ -132,6 +137,7 @@ class _CheckoutScreenState extends State<_CheckoutView> {
       reference: _referenceController.text,
       method: _method,
       cashGiven: _method == PaymentMethod.efectivo ? PaymentValidators.parseAmount(_cashController.text) : null,
+      deliveryLocation: _deliveryPoint,
     );
     if (!mounted) return;
     setState(() => _placing = false);
@@ -170,6 +176,10 @@ class _CheckoutScreenState extends State<_CheckoutView> {
                   addressController: _addressController,
                   referenceController: _referenceController,
                   phoneController: _phoneController,
+                  deliveryPoint: _deliveryPoint,
+                  businessPoint: cart.business?.location ?? GeoPoints.quillabamba,
+                  businessName: cart.business?.name ?? 'Negocio',
+                  onDeliveryPointChanged: (point) => setState(() => _deliveryPoint = point),
                 );
                 final payment = _buildPaymentSection(cart);
                 final summary = _OrderSummary(cart: cart);
@@ -425,10 +435,20 @@ class _AddressSection extends StatelessWidget {
   final TextEditingController referenceController;
   final TextEditingController phoneController;
 
+  /// Punto de entrega en el mapa y dónde está el negocio.
+  final GeoPoint deliveryPoint;
+  final GeoPoint businessPoint;
+  final String businessName;
+  final ValueChanged<GeoPoint> onDeliveryPointChanged;
+
   const _AddressSection({
     required this.addressController,
     required this.referenceController,
     required this.phoneController,
+    required this.deliveryPoint,
+    required this.businessPoint,
+    required this.businessName,
+    required this.onDeliveryPointChanged,
   });
 
   @override
@@ -466,6 +486,16 @@ class _AddressSection extends StatelessWidget {
             prefixIcon: Icon(Icons.phone_android),
           ),
           validator: PaymentValidators.validatePhone,
+        ),
+        const SizedBox(height: 16),
+        Text('Toca el mapa para marcar dónde entregar.', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        AppMap(
+          markers: [
+            MapMarkers.business(businessPoint, businessName),
+            MapMarkers.customer(deliveryPoint),
+          ],
+          onTap: onDeliveryPointChanged,
         ),
       ],
     );

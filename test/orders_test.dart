@@ -8,16 +8,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:app_delivey/data/orders_dao.dart';
+import 'package:app_delivey/data/mock_data.dart';
 import 'package:app_delivey/main.dart';
 import 'package:app_delivey/models/app_state.dart';
 import 'package:app_delivey/models/business.dart';
 import 'package:app_delivey/models/cart_item.dart';
+import 'package:app_delivey/models/geo_point.dart';
 import 'package:app_delivey/models/order.dart';
 import 'package:app_delivey/models/product.dart';
 import 'package:app_delivey/screens/checkout_screen.dart';
 import 'package:app_delivey/screens/order_success_screen.dart';
 import 'package:app_delivey/screens/orders_screen.dart';
 import 'package:app_delivey/screens/payment_processing_screen.dart';
+import 'package:app_delivey/widgets/app_map.dart';
 
 import 'helpers/test_database.dart';
 
@@ -258,12 +261,32 @@ void main() {
       expect(find.byType(OrderSuccessScreen), findsOneWidget);
       expect(find.textContaining('QX-1043'), findsWidgets);
       expect(state.cart.isEmpty, isTrue);
+      // Sin tocar el mapa, se guarda el punto de entrega de ejemplo.
+      expect(state.session.currentUserOrders.first.deliveryLocation, MockData.sampleDeliveryLocation);
 
       Navigator.of(tester.element(find.byType(Scaffold).last))
           .push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
       await tester.pumpAndSettle();
       expect(find.text('Pedido QX-1043'), findsOneWidget);
       expect(find.text('Pedido QX-1042'), findsOneWidget);
+    });
+
+    testWidgets('tocar el mapa cambia el punto de entrega del pedido', (tester) async {
+      await openCheckout(tester);
+      final map = find.byType(AppMap);
+      await tester.ensureVisible(map);
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getTopLeft(map) + const Offset(40, 40));
+      // El mapa espera a ver si es un doble toque antes de confirmar el toque.
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await confirm(tester);
+      await tester.pump(PaymentProcessingScreen.processingTime);
+      await tester.pumpAndSettle();
+
+      final saved = state.session.currentUserOrders.first.deliveryLocation!;
+      expect(saved, isNot(MockData.sampleDeliveryLocation));
+      expect(GeoPoints.distanceMeters(saved, MockData.sampleDeliveryLocation), lessThan(1000));
     });
 
     testWidgets('si la base rechaza el pedido, muestra el motivo y no se cierra', (tester) async {
