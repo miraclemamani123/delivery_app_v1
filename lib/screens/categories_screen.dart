@@ -25,9 +25,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final approved = PartnerScope.of(context).approvedBusinesses;
-    // Categorías de los negocios aprobados, sin repetir.
-    final categories = approved.map((business) => business.category).toSet().toList();
+    final repository = PartnerScope.of(context);
+    final approved = repository.approvedBusinesses;
+    // Categorías de la base que tienen negocios aprobados.
+    final categories = repository.categoriesWithBusinesses;
     final businesses = approved
         .where((business) => _selected == null || business.category == _selected)
         .toList();

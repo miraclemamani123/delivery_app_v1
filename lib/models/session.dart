@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../core/utils/password_hasher.dart';
 import '../data/app_database.dart';
+import '../data/catalog_dao.dart';
 import '../data/users_dao.dart';
 import 'order.dart';
 import 'partner_application.dart';
@@ -15,13 +16,16 @@ import 'user.dart';
 /// notifyListeners() cuando alguien inicia o cierra sesión.
 class Session extends ChangeNotifier {
   final UsersDao _users;
+  final CatalogDao _catalog;
   final PasswordHasher _hasher;
   User? _currentUser;
+  Set<String> _favoriteIds = const {};
   int _nextOrderNumber = 1043; // los pedidos de ejemplo llegan hasta QX-1042
   final Map<String, List<Order>> _ordersByEmail = {};
 
   Session(AppDatabase database)
       : _users = UsersDao(database),
+        _catalog = CatalogDao(database),
         _hasher = database.hasher;
 
   User? get currentUser => _currentUser;
@@ -46,6 +50,7 @@ class Session extends ChangeNotifier {
     if (!matches) return wrong;
 
     _currentUser = credentials.user;
+    _favoriteIds = await _catalog.favoriteBusinessIds(credentials.user.email);
     notifyListeners();
     return null;
   }
@@ -81,6 +86,29 @@ class Session extends ChangeNotifier {
     } on DatabaseException catch (error) {
       return DbErrors.message(error);
     }
+    _favoriteIds = const {};
+    notifyListeners();
+    return null;
+  }
+
+  // ---------- Favoritos (tabla favorites) ----------
+
+  /// Ids ("b1") de los negocios favoritos del usuario con sesión.
+  Set<String> get favoriteBusinessIds => Set.unmodifiable(_favoriteIds);
+
+  bool isFavorite(String businessId) => _favoriteIds.contains(businessId);
+
+  /// Marca o desmarca un favorito. Devuelve null o un mensaje de error.
+  Future<String?> toggleFavorite(String businessId) async {
+    final user = _currentUser;
+    if (user == null) return 'Inicia sesión para guardar favoritos';
+    final favorite = !isFavorite(businessId);
+    try {
+      await _catalog.setFavorite(user.email, businessId, favorite: favorite);
+    } on DatabaseException catch (error) {
+      return DbErrors.message(error);
+    }
+    _favoriteIds = favorite ? {..._favoriteIds, businessId} : ({..._favoriteIds}..remove(businessId));
     notifyListeners();
     return null;
   }
@@ -105,6 +133,7 @@ class Session extends ChangeNotifier {
 
   void logout() {
     _currentUser = null;
+    _favoriteIds = const {};
     notifyListeners();
   }
 }

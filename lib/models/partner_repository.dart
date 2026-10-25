@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../data/app_database.dart';
+import '../data/catalog_dao.dart';
 import '../data/partners_dao.dart';
 import 'business.dart';
 import 'partner_application.dart';
@@ -13,16 +14,31 @@ import 'partner_application.dart';
 /// instante, y avisa a la interfaz con notifyListeners() cuando cambia.
 class PartnerRepository extends ChangeNotifier {
   final PartnersDao _dao;
+  final CatalogDao _catalog;
   List<BusinessApplication> _businesses = const [];
   List<CourierApplication> _couriers = const [];
+  List<String> _categories = const [];
 
-  PartnerRepository(this._dao);
+  PartnerRepository(AppDatabase database)
+      : _dao = PartnersDao(database),
+        _catalog = CatalogDao(database);
 
-  /// Vuelve a leer todas las solicitudes de la base.
+  /// Vuelve a leer de la base las solicitudes (con sus negocios y productos)
+  /// y las categorías.
   Future<void> load() async {
     _businesses = await _dao.businessApplications();
     _couriers = await _dao.courierApplications();
+    _categories = await _catalog.categoryNames();
     notifyListeners();
+  }
+
+  /// Categorías que puede elegir un negocio al registrarse (tabla categories).
+  List<String> get categories => List.unmodifiable(_categories);
+
+  /// Categorías que tienen al menos un negocio aprobado (pantalla Categorías).
+  List<String> get categoriesWithBusinesses {
+    final used = approvedBusinesses.map((business) => business.category).toSet();
+    return [for (final category in _categories) if (used.contains(category)) category];
   }
 
   List<BusinessApplication> get businessApplications => List.unmodifiable(_businesses);

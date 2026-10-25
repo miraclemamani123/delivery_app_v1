@@ -13,6 +13,7 @@ import 'package:app_delivey/screens/favorites_screen.dart';
 import 'package:app_delivey/screens/orders_screen.dart';
 import 'package:app_delivey/widgets/cart_scope.dart';
 import 'package:app_delivey/widgets/partner_scope.dart';
+import 'package:app_delivey/widgets/session_scope.dart';
 
 import 'helpers/test_database.dart';
 
@@ -77,6 +78,9 @@ void main() {
 
   testWidgets('un suspendido sale de Favoritos', (tester) async {
     await openHome(tester);
+    // Los favoritos de ejemplo (b1 y b3) son del Usuario Demo.
+    await SessionScope.read(tester.element(find.byType(Scaffold)))
+        .login('demo@quillaexpress.test', 'demo123');
     await repository.suspend('b1');
     Navigator.of(tester.element(find.byType(Scaffold)))
         .push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));

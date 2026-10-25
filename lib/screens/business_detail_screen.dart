@@ -7,6 +7,7 @@ import '../widgets/app_image.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/product_item.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/session_scope.dart';
 import 'product_detail_screen.dart';
 
 /// Detalle de un negocio: encabezado con sus datos y todos sus productos.
@@ -22,7 +23,10 @@ class BusinessDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(business.name),
-        actions: const [CartIconButton()],
+        actions: [
+          _FavoriteButton(businessId: business.id),
+          const CartIconButton(),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -197,6 +201,33 @@ class _ProductsGrid extends StatelessWidget {
               ),
           ],
         );
+      },
+    );
+  }
+}
+
+/// Corazón para guardar el negocio en Favoritos (solo con sesión iniciada).
+class _FavoriteButton extends StatelessWidget {
+  final String businessId;
+
+  const _FavoriteButton({required this.businessId});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+    if (!session.isLoggedIn) return const SizedBox.shrink();
+    final isFavorite = session.isFavorite(businessId);
+
+    return IconButton(
+      tooltip: isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos',
+      icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        final error = await session.toggleFavorite(businessId);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(
+          content: Text(error ?? (isFavorite ? 'Quitado de favoritos' : 'Agregado a favoritos')),
+        ));
       },
     );
   }

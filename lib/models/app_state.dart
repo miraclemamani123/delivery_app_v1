@@ -1,7 +1,6 @@
 // lib/models/app_state.dart
 
 import '../data/app_database.dart';
-import '../data/partners_dao.dart';
 import 'cart.dart';
 import 'partner_repository.dart';
 import 'session.dart';
@@ -17,7 +16,7 @@ class AppState {
   AppState._(this.database, this.session, this.partners, this.cart);
 
   static Future<AppState> load(AppDatabase database) async {
-    final partners = PartnerRepository(PartnersDao(database));
+    final partners = PartnerRepository(database);
     await partners.load();
     return AppState._(database, Session(database), partners, Cart());
   }

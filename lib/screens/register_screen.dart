@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/partner_validators.dart';
 import '../core/utils/payment_validators.dart';
-import '../data/mock_data.dart';
 import '../models/partner_application.dart';
 import '../models/user.dart';
 import '../widgets/partner_scope.dart';
@@ -322,7 +321,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         validator: PartnerValidators.validateCategory,
         builder: (field) => _ChipGroup<String>(
           label: 'Categoría',
-          options: {for (final category in MockData.businessCategories) category: category},
+          options: {for (final category in PartnerScope.of(context).categories) category: category},
           selected: field.value,
           errorText: field.errorText,
           onSelected: (category) {

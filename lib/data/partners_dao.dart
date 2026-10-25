@@ -4,16 +4,17 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/business.dart';
 import '../models/partner_application.dart';
-import '../models/product.dart';
 import 'app_database.dart';
+import 'catalog_dao.dart';
 
 /// Solicitudes de negocios (tabla businesses, con sus productos) y de
 /// repartidores (tabla couriers). Cada fila es a la vez la solicitud y el
 /// negocio o repartidor.
 class PartnersDao {
   final AppDatabase database;
+  final CatalogDao _catalog;
 
-  PartnersDao(this.database);
+  PartnersDao(this.database) : _catalog = CatalogDao(database);
 
   Database get _db => database.db;
 
@@ -25,7 +26,7 @@ class PartnersDao {
       JOIN categories c ON c.id = b.category_id
       ORDER BY b.id
     ''');
-    final products = await _productsByBusiness();
+    final products = await _catalog.productsByBusiness();
 
     return [
       for (final row in rows)
@@ -97,23 +98,4 @@ class PartnersDao {
   static (String, int?) _tableAndId(String id) => id.startsWith('r')
       ? ('couriers', DbIds.parse(id, 'r'))
       : ('businesses', DbIds.parse(id, 'b'));
-
-  /// Productos agrupados por el id numérico de su negocio.
-  Future<Map<Object?, List<Product>>> _productsByBusiness() async {
-    final rows = await _db.query('products', orderBy: 'business_id, id');
-    final result = <Object?, List<Product>>{};
-    for (final row in rows) {
-      result.putIfAbsent(row['business_id'], () => []).add(productFromRow(row));
-    }
-    return result;
-  }
-
-  static Product productFromRow(Map<String, Object?> row) => Product(
-        id: DbIds.product(row['id'] as int),
-        name: row['name'] as String,
-        description: row['description'] as String,
-        price: DbFormat.fromCents(row['price_cents'] as int),
-        imageUrl: row['image_url'] as String?,
-        maxPerOrder: row['max_per_order'] as int,
-      );
 }
