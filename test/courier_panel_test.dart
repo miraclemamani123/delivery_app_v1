@@ -211,5 +211,26 @@ void main() {
       expect(find.text('Pedido $id'), findsOneWidget);
       expect(find.text('Cobrado S/ 40.00 en efectivo · vuelto S/ 10.00'), findsOneWidget);
     });
+    testWidgets('el mapa muestra el negocio y, al recogerlo, cambia al cliente', (tester) async {
+      final id = await readyOrder();
+      await openAs(tester, 'carlos@quillaexpress.test', 'demo123', const CourierPanelScreen());
+
+      // Por recoger: va al negocio; todavía no se muestra la casa del cliente.
+      expect(find.text('Ve a recoger a Restaurante El Fogón Quillabambino'), findsOneWidget);
+      expect(find.byTooltip('Restaurante El Fogón Quillabambino'), findsOneWidget);
+      expect(find.byTooltip('Entregar a Usuario Demo'), findsNothing);
+
+      await confirm(tester, 'Marcar recogido', 'Sí, lo recogí');
+      await tester.tap(find.text('En camino'));
+      await tester.pumpAndSettle();
+
+      // En camino: el destino es la casa del cliente y él aparece en el mapa.
+      expect(find.textContaining('Ve a entregar · faltan ~'), findsOneWidget);
+      expect(find.byTooltip('Entregar a Usuario Demo'), findsWidgets);
+      expect(find.byTooltip('Tú'), findsWidgets);
+      // QX-1042 salió hace días: ya llegó al punto de entrega.
+      expect(find.text('Llegaste al punto de entrega'), findsOneWidget);
+      expect(find.text('Pedido $id'), findsOneWidget);
+    });
   });
 }

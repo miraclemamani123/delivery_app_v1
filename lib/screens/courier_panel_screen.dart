@@ -1,11 +1,16 @@
 // lib/screens/courier_panel_screen.dart
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/courier_panel.dart';
+import '../models/delivery_simulation.dart';
+import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/user.dart';
 import '../widgets/account_menu_button.dart';
+import '../widgets/app_map.dart';
 import '../widgets/app_state_scope.dart';
 import '../widgets/partner_scope.dart';
 import '../widgets/order_timeline.dart';
@@ -219,6 +224,12 @@ class _DeliveryCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             for (final item in order.items) Text(item, style: theme.textTheme.bodyMedium),
+            // Mapa mientras la entrega está en curso: primero el negocio y,
+            // al recogerlo, la casa del cliente.
+            if (order.status == OrderStatus.listo || order.status == OrderStatus.enCamino) ...[
+              const SizedBox(height: 12),
+              _DeliveryMap(order: order),
+            ],
             const SizedBox(height: 8),
             // Lo más importante en la puerta: si hay que cobrar o no.
             Container(
@@ -372,6 +383,87 @@ class _CountTab extends StatelessWidget {
         offset: const Offset(14, -4),
         child: Text(text),
       ),
+    );
+  }
+}
+
+/// Mapa de la entrega para el repartidor.
+/// - Por recoger: el negocio ("Ve a recoger").
+/// - En camino: el punto de entrega, el recorrido y su posición simulada,
+///   que se mueve cada segundo.
+class _DeliveryMap extends StatefulWidget {
+  final Order order;
+
+  const _DeliveryMap({required this.order});
+
+  @override
+  State<_DeliveryMap> createState() => _DeliveryMapState();
+}
+
+class _DeliveryMapState extends State<_DeliveryMap> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.order.status == OrderStatus.enCamino) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final order = widget.order;
+    final business = order.businessLocation ?? GeoPoints.quillabamba;
+    final home = order.deliveryLocation;
+    final onTheWay = order.status == OrderStatus.enCamino;
+    final simulation = DeliverySimulation.at(order, DateTime.now());
+
+    final title = !onTheWay
+        ? 'Ve a recoger a ${order.businessName}'
+        : simulation != null && simulation.progress >= 1
+            ? 'Llegaste al punto de entrega'
+            : 'Ve a entregar · faltan ~${(simulation?.remaining.inSeconds ?? 0) ~/ 60 + 1} min';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(onTheWay ? Icons.navigation_outlined : Icons.storefront, size: 18, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        AppMap(
+          height: 200,
+          markers: [
+            MapMarkers.business(business, order.businessName),
+            if (onTheWay && home != null)
+              MapMarkers.customer(home, 'Entregar a ${order.customerName ?? 'el cliente'}'),
+            if (simulation != null) MapMarkers.courier(simulation.position, 'Tú'),
+          ],
+          route: onTheWay && home != null ? [business, home] : const [],
+        ),
+        if (onTheWay && home == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Este pedido no tiene punto de entrega en el mapa: usa la dirección.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+      ],
     );
   }
 }
