@@ -9,6 +9,7 @@ import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
 import '../widgets/session_scope.dart';
+import 'business_panel_screen.dart';
 
 /// Estado de la solicitud del negocio o repartidor con sesión:
 /// en revisión, rechazada (con motivo), aprobada o suspendida.
@@ -49,6 +50,18 @@ class _PartnerStatusView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _statusMessage(context, application, user.role),
+                    if (user.role == UserRole.negocio && application.status == ApplicationStatus.aprobado) ...[
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const BusinessPanelScreen()),
+                        ),
+                        style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                        icon: const Icon(Icons.storefront),
+                        label: const Text('Abrir panel del negocio'),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     _ApplicationSummary(application: application),
                   ],
@@ -60,9 +73,9 @@ class _PartnerStatusView extends StatelessWidget {
 
   Widget _statusMessage(BuildContext context, PartnerApplication application, UserRole role) {
     final style = AppStatusColors.of(context).forApplication(application.status);
-    final panelText = role == UserRole.negocio
-        ? 'Pronto podrás agregar tus productos y atender tus pedidos desde aquí.'
-        : 'Pronto podrás ver y aceptar entregas desde aquí.';
+    final approvedText = role == UserRole.negocio
+        ? 'Tu negocio está activo. Atiende tus pedidos y administra tus productos desde el panel.'
+        : 'Panel próximamente. Pronto podrás ver y aceptar entregas desde aquí.';
 
     return switch (application.status) {
       ApplicationStatus.pendiente => _StatusMessage(
@@ -79,7 +92,7 @@ class _PartnerStatusView extends StatelessWidget {
       ApplicationStatus.aprobado => _StatusMessage(
           style: style,
           title: '¡Solicitud aprobada!',
-          message: 'Panel próximamente. $panelText',
+          message: approvedText,
         ),
       ApplicationStatus.suspendido => _StatusMessage(
           style: style,

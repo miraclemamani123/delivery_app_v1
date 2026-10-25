@@ -3,11 +3,16 @@
 // Panel del negocio: productos (agregar, editar, borrar) y pedidos recibidos
 // (en camino con repartidor automático, entregado, cancelado), en la base.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:app_delivey/main.dart';
 import 'package:app_delivey/models/app_state.dart';
 import 'package:app_delivey/models/business_panel.dart';
 import 'package:app_delivey/models/order.dart';
+import 'package:app_delivey/screens/business_panel_screen.dart';
+import 'package:app_delivey/screens/partner_status_screen.dart';
+import 'package:app_delivey/screens/product_form_screen.dart';
 
 import 'helpers/test_database.dart';
 
@@ -175,6 +180,102 @@ void main() {
       expect(fogon.activeOrders.map((order) => order.status),
           everyElement(isIn([OrderStatus.enPreparacion, OrderStatus.enCamino])));
       expect(fogon.activeOrders.length, 2); // QX-1042 en camino y el nuevo
+    });
+  });
+
+  group('pantallas', () {
+    Future<void> openAs(WidgetTester tester, String email, String password, Widget screen) async {
+      tester.view.physicalSize = const Size(500, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await state.session.login(email, password);
+      await tester.pumpWidget(QuillaExpressApp(state: state));
+      Navigator.of(tester.element(find.byType(Scaffold).first))
+          .push(MaterialPageRoute(builder: (_) => screen));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('"Mi negocio" de un negocio aprobado abre el panel', (tester) async {
+      await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const PartnerStatusScreen());
+      expect(find.text('¡Solicitud aprobada!'), findsOneWidget);
+
+      await tester.tap(find.text('Abrir panel del negocio'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BusinessPanelScreen), findsOneWidget);
+      expect(find.text('Pedido QX-1042'), findsOneWidget);
+    });
+
+    testWidgets('un negocio pendiente no ve el botón del panel', (tester) async {
+      await openAs(tester, 'negocio@quillaexpress.test', 'negocio123', const PartnerStatusScreen());
+      expect(find.text('Abrir panel del negocio'), findsNothing);
+    });
+
+    testWidgets('un cliente no puede abrir el panel', (tester) async {
+      await openAs(tester, 'demo@quillaexpress.test', 'demo123', const BusinessPanelScreen());
+      expect(find.text('Acceso restringido'), findsWidgets);
+    });
+
+    testWidgets('agregar un producto desde el formulario', (tester) async {
+      await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const BusinessPanelScreen());
+      await tester.tap(find.text('Productos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Agregar producto'));
+      await tester.pumpAndSettle();
+
+      // Sin datos, el formulario no se envía.
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Agregar producto'));
+      await tester.pumpAndSettle();
+      expect(find.text('Escribe el nombre del producto'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Nombre del producto'), 'Inchicapi de Gallina');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Descripción'), 'Sopa de gallina con maní.');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Precio'), '15,50');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Agregar producto'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProductFormScreen), findsNothing);
+      expect(find.text('Inchicapi de Gallina'), findsOneWidget);
+      expect(find.text('S/ 15.50 · máx. 5 por pedido'), findsOneWidget);
+    });
+
+    testWidgets('un nombre repetido muestra el error en el formulario', (tester) async {
+      await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const BusinessPanelScreen());
+      await tester.tap(find.text('Productos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Editar Sopa de Chayo'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Nombre del producto'), 'Chicharrón de Cerdo');
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ya tienes un producto con ese nombre'), findsOneWidget);
+      expect(find.byType(ProductFormScreen), findsOneWidget);
+    });
+
+    testWidgets('borrar un producto pide confirmación', (tester) async {
+      await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const BusinessPanelScreen());
+      await tester.tap(find.text('Productos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Borrar Sopa de Chayo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Borrar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sopa de Chayo fue borrado.'), findsOneWidget);
+      expect(find.byTooltip('Borrar Sopa de Chayo'), findsNothing);
+    });
+
+    testWidgets('enviar un pedido asigna repartidor y lo muestra', (tester) async {
+      final id = await placeDemoOrder();
+      await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const BusinessPanelScreen());
+
+      await tester.tap(find.text('Enviar con repartidor'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pedido $id en camino con Carlos Demo.'), findsOneWidget);
+      expect(find.text('Repartidor: Carlos Demo'), findsNWidgets(2)); // QX-1042 y el nuevo
     });
   });
 }

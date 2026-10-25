@@ -59,7 +59,7 @@ class _OrderCard extends StatelessWidget {
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
-                _StatusLabel(status: order.status),
+                OrderStatusLabel(status: order.status),
               ],
             ),
             const SizedBox(height: 4),
@@ -101,10 +101,12 @@ class _OrderCard extends StatelessWidget {
   }
 }
 
-class _StatusLabel extends StatelessWidget {
+/// Etiqueta con el color y el ícono del estado del pedido (también la usa el
+/// panel del negocio).
+class OrderStatusLabel extends StatelessWidget {
   final OrderStatus status;
 
-  const _StatusLabel({required this.status});
+  const OrderStatusLabel({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
