@@ -33,10 +33,10 @@ void main() {
 
   /// Abre la app con la cuenta indicada y empuja [screen].
   Future<Session> openAs(WidgetTester tester, String? email, Widget screen) async {
-    await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
+    await tester.pumpWidget(QuillaExpressApp(state: await openTestAppState()));
     final context = tester.element(find.byType(Scaffold));
     final session = SessionScope.read(context);
-    if (email != null) session.login(email, passwords[email]!);
+    if (email != null) await session.login(email, passwords[email]!);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     await tester.pumpAndSettle();
     return session;

@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app_delivey/main.dart';
+import 'package:app_delivey/models/app_state.dart';
 import 'package:app_delivey/screens/about_screen.dart';
 
 import 'helpers/test_database.dart';
 
 void main() {
   testWidgets('HomeScreen muestra el título QuillaExpress', (WidgetTester tester) async {
-    await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
+    await tester.pumpWidget(QuillaExpressApp(state: await openTestAppState()));
 
     expect(find.text('QuillaExpress'), findsOneWidget);
     expect(find.text('Iniciar Sesión'), findsOneWidget);
@@ -20,7 +21,7 @@ void main() {
   testWidgets('Acerca de: pulsación larga en la versión restablece los datos', (tester) async {
     final database = await openTestDatabase();
     await database.db.delete('favorites');
-    await tester.pumpWidget(QuillaExpressApp(database: database));
+    await tester.pumpWidget(QuillaExpressApp(state: await AppState.load(database)));
     final context = tester.element(find.byType(Scaffold).first);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen()));
     await tester.pumpAndSettle();

@@ -10,6 +10,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:app_delivey/core/utils/password_hasher.dart';
 import 'package:app_delivey/data/app_database.dart';
+import 'package:app_delivey/models/app_state.dart';
 
 const PasswordHasher testHasher = PasswordHasher(iterations: 1, useIsolate: false);
 
@@ -25,3 +26,6 @@ Future<AppDatabase> openTestDatabase({String path = inMemoryDatabasePath}) {
     hasher: testHasher,
   );
 }
+
+/// Estado completo de la app (sesión, negocios y carrito) sobre una base nueva.
+Future<AppState> openTestAppState() async => AppState.load(await openTestDatabase());

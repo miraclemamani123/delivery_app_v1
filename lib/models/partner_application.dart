@@ -29,6 +29,20 @@ enum VehicleType {
   const VehicleType(this.label);
 }
 
+/// Datos del formulario de registro de un negocio (solicitud nueva).
+typedef BusinessDraft = ({
+  String name,
+  String category,
+  String address,
+  String phone,
+  String description,
+  String? ruc,
+});
+
+/// Datos del formulario de registro de un repartidor. Nombre y celular son
+/// los de su cuenta.
+typedef CourierDraft = ({VehicleType vehicle, String? plate});
+
 /// Datos comunes de las solicitudes. Son inmutables: para cambiar el estado,
 /// PartnerRepository crea una copia con copyWith.
 abstract class PartnerApplication {

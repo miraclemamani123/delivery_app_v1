@@ -63,6 +63,9 @@ class AppDatabase {
       dbPath,
       options: OpenDatabaseOptions(
         version: schemaVersion,
+        // sqflite reutiliza la conexión de una misma ruta; una base en memoria
+        // (pruebas) debe empezar siempre nueva.
+        singleInstance: dbPath != inMemoryDatabasePath,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, version) => _createSchema(db, sql),
       ),

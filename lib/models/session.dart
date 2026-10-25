@@ -1,17 +1,28 @@
 // lib/models/session.dart
 
 import 'package:flutter/foundation.dart';
-import '../data/mock_data.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../core/utils/password_hasher.dart';
+import '../data/app_database.dart';
+import '../data/users_dao.dart';
 import 'order.dart';
+import 'partner_application.dart';
 import 'user.dart';
 
-/// Sesión simulada en memoria. Avisa a la interfaz con notifyListeners()
-/// cuando alguien inicia o cierra sesión (sin paquetes externos).
+/// Sesión del usuario. Las cuentas están en la base de datos (tabla users);
+/// la sesión iniciada vive en memoria. Avisa a la interfaz con
+/// notifyListeners() cuando alguien inicia o cierra sesión.
 class Session extends ChangeNotifier {
-  final List<User> _users = [...MockData.users];
+  final UsersDao _users;
+  final PasswordHasher _hasher;
   User? _currentUser;
   int _nextOrderNumber = 1043; // los pedidos de ejemplo llegan hasta QX-1042
   final Map<String, List<Order>> _ordersByEmail = {};
+
+  Session(AppDatabase database)
+      : _users = UsersDao(database),
+        _hasher = database.hasher;
 
   User? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
@@ -20,40 +31,56 @@ class Session extends ChangeNotifier {
   bool hasRole(Set<UserRole> roles) => roles.contains(_currentUser?.role);
 
   /// Devuelve null si inició sesión, o un mensaje de error.
-  String? login(String email, String password) {
-    final user = _findByEmail(email);
-    if (user == null || user.password != password) {
-      return 'Correo o contraseña incorrectos';
-    }
-    _currentUser = user;
+  /// La clave se compara con su hash en otro isolate (no congela la interfaz).
+  Future<String?> login(String email, String password) async {
+    const wrong = 'Correo o contraseña incorrectos';
+    final credentials = await _users.credentialsOf(email);
+    if (credentials == null) return wrong;
+
+    final matches = await _hasher.verify(
+      password,
+      hash: credentials.hash,
+      salt: credentials.salt,
+      iterations: credentials.iterations,
+    );
+    if (!matches) return wrong;
+
+    _currentUser = credentials.user;
     notifyListeners();
     return null;
   }
 
-  /// Crea la cuenta e inicia sesión. Devuelve null si todo salió bien,
-  /// o un mensaje de error. El super admin nunca se crea desde aquí.
-  String? register({
+  /// Crea la cuenta e inicia sesión. Si es negocio o repartidor, guarda su
+  /// solicitud pendiente en la misma transacción ([business] o [courier]).
+  /// Devuelve null si todo salió bien, o un mensaje de error.
+  /// El super admin nunca se crea desde aquí.
+  Future<String?> register({
     required String name,
     required String email,
     required String phone,
     required String password,
     UserRole role = UserRole.cliente,
-  }) {
+    BusinessDraft? business,
+    CourierDraft? courier,
+  }) async {
     if (role == UserRole.superadmin) {
       return 'No se puede crear una cuenta de administrador';
     }
-    if (_findByEmail(email) != null) {
+    if (await _users.exists(email)) {
       return 'Ya existe una cuenta con ese correo';
     }
-    final user = User(
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      phone: phone,
-      password: password,
-      role: role,
-    );
-    _users.add(user);
-    _currentUser = user;
+
+    final hash = await _hasher.hash(password);
+    try {
+      _currentUser = await _users.createAccount(
+        User(name: name, email: email, phone: phone, role: role),
+        hash,
+        business: role == UserRole.negocio ? business : null,
+        courier: role == UserRole.repartidor ? courier : null,
+      );
+    } on DatabaseException catch (error) {
+      return DbErrors.message(error);
+    }
     notifyListeners();
     return null;
   }
@@ -79,13 +106,5 @@ class Session extends ChangeNotifier {
   void logout() {
     _currentUser = null;
     notifyListeners();
-  }
-
-  User? _findByEmail(String email) {
-    final normalized = email.trim().toLowerCase();
-    for (final user in _users) {
-      if (user.email == normalized) return user;
-    }
-    return null;
   }
 }

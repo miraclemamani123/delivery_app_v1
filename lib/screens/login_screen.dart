@@ -48,6 +48,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   String? _loginError;
+  // Mientras se revisa la clave (unos 0,4 s) el botón queda deshabilitado.
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -56,11 +58,14 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
 
     final session = SessionScope.read(context);
-    final error = session.login(_emailController.text, _passwordController.text);
+    setState(() => _submitting = true);
+    final error = await session.login(_emailController.text, _passwordController.text);
+    if (!mounted) return;
+    setState(() => _submitting = false);
     if (error != null) {
       setState(() => _loginError = error);
       return;
@@ -175,11 +180,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                     const SizedBox(height: 24),
                     ElevatedButton(
-                      onPressed: _submit,
+                      onPressed: _submitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: const Text('Ingresar'),
+                      child: _submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textLight),
+                            )
+                          : const Text('Ingresar'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(

@@ -3,12 +3,10 @@
 import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
 import 'data/app_database.dart';
-import 'models/cart.dart';
-import 'models/partner_repository.dart';
-import 'models/session.dart';
+import 'models/app_state.dart';
 import 'screens/home_screen.dart';
+import 'widgets/app_state_scope.dart';
 import 'widgets/cart_scope.dart';
-import 'widgets/database_scope.dart';
 import 'widgets/partner_scope.dart';
 import 'widgets/session_scope.dart';
 
@@ -23,7 +21,7 @@ Future<void> main() async {
     final database = await AppDatabase.open();
     debugPrint('Base de datos abierta en ${stopwatch.elapsedMilliseconds} ms: ${database.path} '
         '(SQLite ${await database.sqliteVersion()})');
-    runApp(QuillaExpressApp(database: database));
+    runApp(QuillaExpressApp(state: await AppState.load(database)));
   } catch (error) {
     // Sin base no se puede seguir, pero la app no se cierra: explica qué pasó.
     debugPrint('No se pudo abrir la base de datos: $error');
@@ -36,40 +34,33 @@ Future<void> main() async {
 }
 
 class QuillaExpressApp extends StatefulWidget {
-  final AppDatabase database;
+  /// Base de datos, sesión, negocios y carrito, ya cargados (AppState.load).
+  final AppState state;
 
-  const QuillaExpressApp({super.key, required this.database});
+  const QuillaExpressApp({super.key, required this.state});
 
   @override
   State<QuillaExpressApp> createState() => _QuillaExpressAppState();
 }
 
 class _QuillaExpressAppState extends State<QuillaExpressApp> {
-  // Un solo carrito para toda la app.
-  final Cart _cart = Cart();
-  // Una sola sesión simulada para toda la app.
-  final Session _session = Session();
-  // Negocios y repartidores (solicitudes y estados), en memoria.
-  final PartnerRepository _partners = PartnerRepository();
-
   @override
   void dispose() {
-    _cart.dispose();
-    _session.dispose();
-    _partners.dispose();
+    widget.state.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return DatabaseScope(
-      database: widget.database,
+    final state = widget.state;
+    return AppStateScope(
+      state: state,
       child: SessionScope(
-        session: _session,
+        session: state.session,
         child: PartnerScope(
-          repository: _partners,
+          repository: state.partners,
           child: CartScope(
-            cart: _cart,
+            cart: state.cart,
             child: MaterialApp(
               title: 'QuillaExpress',
               debugShowCheckedModeBanner: false,

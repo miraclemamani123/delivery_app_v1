@@ -161,8 +161,9 @@ class _ApplicationDetailView extends StatelessWidget {
     };
   }
 
-  void _approve(BuildContext context, PartnerApplication application) {
-    final error = PartnerScope.read(context).approve(application.id);
+  Future<void> _approve(BuildContext context, PartnerApplication application) async {
+    final error = await PartnerScope.read(context).approve(application.id);
+    if (!context.mounted) return;
     _showResult(context, error, '${application.displayName} fue aprobado.');
   }
 
@@ -172,7 +173,8 @@ class _ApplicationDetailView extends StatelessWidget {
       builder: (_) => const _RejectDialog(),
     );
     if (reason == null || !context.mounted) return;
-    final error = PartnerScope.read(context).reject(application.id, reason);
+    final error = await PartnerScope.read(context).reject(application.id, reason);
+    if (!context.mounted) return;
     _showResult(context, error, 'Solicitud de ${application.displayName} rechazada.');
   }
 }
@@ -274,7 +276,8 @@ Future<void> suspendWithConfirmation(BuildContext context, PartnerApplication ap
     confirmLabel: 'Suspender',
   );
   if (!confirmed || !context.mounted) return;
-  final error = PartnerScope.read(context).suspend(application.id);
+  final error = await PartnerScope.read(context).suspend(application.id);
+  if (!context.mounted) return;
   _showResult(context, error, '${application.displayName} fue suspendido.');
 }
 
@@ -288,7 +291,8 @@ Future<void> reactivateWithConfirmation(BuildContext context, PartnerApplication
     confirmLabel: 'Reactivar',
   );
   if (!confirmed || !context.mounted) return;
-  final error = PartnerScope.read(context).reactivate(application.id);
+  final error = await PartnerScope.read(context).reactivate(application.id);
+  if (!context.mounted) return;
   _showResult(context, error, '${application.displayName} fue reactivado.');
 }
 

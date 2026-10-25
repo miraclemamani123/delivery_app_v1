@@ -199,7 +199,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
+      await tester.pumpWidget(QuillaExpressApp(state: await openTestAppState()));
       final context = tester.element(find.byType(Scaffold));
       final cart = CartScope.read(context)..add(chicharron, fogon, quantity: 2);
       Navigator.of(context).push(MaterialPageRoute(

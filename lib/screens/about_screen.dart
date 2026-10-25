@@ -3,10 +3,8 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../data/app_database.dart';
-import '../widgets/cart_scope.dart';
-import '../widgets/database_scope.dart';
+import '../widgets/app_state_scope.dart';
 import '../widgets/responsive_center.dart';
-import '../widgets/session_scope.dart';
 
 /// Información de la app y del proyecto.
 class AboutScreen extends StatelessWidget {
@@ -114,9 +112,7 @@ class AboutScreen extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
 
-    final database = DatabaseScope.read(context);
-    final session = SessionScope.read(context);
-    final cart = CartScope.read(context);
+    final state = AppStateScope.read(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
@@ -139,9 +135,7 @@ class AboutScreen extends StatelessWidget {
 
     String message = 'Datos de ejemplo restablecidos';
     try {
-      await database.resetToSampleData();
-      session.logout();
-      cart.clear();
+      await state.resetToSampleData();
     } catch (error) {
       message = DbErrors.message(error);
     }

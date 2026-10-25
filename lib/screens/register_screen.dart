@@ -54,6 +54,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   UserRole _role = UserRole.cliente;
   bool _obscurePassword = true;
   String? _registerError;
+  // Mientras se guarda la cuenta el botón queda deshabilitado.
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -88,43 +90,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return null;
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
 
     final session = SessionScope.read(context);
-    final error = session.register(
+    final partners = PartnerScope.read(context);
+    setState(() {
+      _submitting = true;
+      _registerError = null;
+    });
+
+    // Negocios y repartidores quedan como solicitud pendiente: la cuenta y la
+    // solicitud se guardan juntas (si una falla, no se guarda ninguna).
+    final error = await session.register(
       name: _nameController.text,
       email: _emailController.text,
       phone: PaymentValidators.digitsOnly(_phoneController.text),
       password: _passwordController.text,
       role: _role,
+      business: _role == UserRole.negocio
+          ? (
+              name: _businessNameController.text,
+              category: _businessCategory!,
+              address: _businessAddressController.text,
+              phone: PaymentValidators.digitsOnly(_businessPhoneController.text),
+              description: _businessDescriptionController.text,
+              ruc: _rucController.text,
+            )
+          : null,
+      courier: _role == UserRole.repartidor ? (vehicle: _vehicle, plate: _plateController.text) : null,
     );
+    if (error == null && _role != UserRole.cliente) await partners.load();
+    if (!mounted) return;
+    setState(() => _submitting = false);
     if (error != null) {
       setState(() => _registerError = error);
       return;
-    }
-
-    // Negocios y repartidores quedan como solicitud pendiente.
-    final partners = PartnerScope.read(context);
-    final email = session.currentUser!.email;
-    if (_role == UserRole.negocio) {
-      partners.submitBusiness(
-        ownerEmail: email,
-        name: _businessNameController.text,
-        category: _businessCategory!,
-        address: _businessAddressController.text,
-        phone: PaymentValidators.digitsOnly(_businessPhoneController.text),
-        description: _businessDescriptionController.text,
-        ruc: _rucController.text,
-      );
-    } else if (_role == UserRole.repartidor) {
-      partners.submitCourier(
-        ownerEmail: email,
-        name: _nameController.text,
-        phone: session.currentUser!.phone,
-        vehicle: _vehicle,
-        plate: _plateController.text,
-      );
     }
 
     final message = _role == UserRole.cliente
@@ -180,11 +181,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ],
                     const SizedBox(height: 24),
                     ElevatedButton(
-                      onPressed: _submit,
+                      onPressed: _submitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: Text(_role == UserRole.cliente ? 'Crear cuenta' : 'Enviar solicitud'),
+                      child: _submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textLight),
+                            )
+                          : Text(_role == UserRole.cliente ? 'Crear cuenta' : 'Enviar solicitud'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(

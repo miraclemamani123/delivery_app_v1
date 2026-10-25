@@ -29,7 +29,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
+    await tester.pumpWidget(QuillaExpressApp(state: await openTestAppState()));
     final context = tester.element(find.byType(Scaffold));
     repository = PartnerScope.read(context);
     cart = CartScope.read(context);
@@ -47,7 +47,7 @@ void main() {
 
   testWidgets('un rechazado tampoco aparece', (tester) async {
     await openHome(tester);
-    repository.reject('b5', 'Datos incompletos');
+    await repository.reject('b5', 'Datos incompletos');
     await tester.pumpAndSettle();
 
     expect(find.text(juguera), findsNothing);
@@ -55,7 +55,7 @@ void main() {
 
   testWidgets('al aprobarlo aparece; sin productos dice "Pronto agregará sus productos"', (tester) async {
     await openHome(tester);
-    repository.approve('b5');
+    await repository.approve('b5');
     await tester.pumpAndSettle();
 
     expect(find.text(juguera), findsOneWidget);
@@ -66,18 +66,18 @@ void main() {
   testWidgets('al suspenderlo desaparece y al reactivarlo vuelve', (tester) async {
     await openHome(tester);
 
-    repository.suspend('b1');
+    await repository.suspend('b1');
     await tester.pumpAndSettle();
     expect(find.text(fogon), findsNothing);
 
-    repository.reactivate('b1');
+    await repository.reactivate('b1');
     await tester.pumpAndSettle();
     expect(find.text(fogon), findsOneWidget);
   });
 
   testWidgets('un suspendido sale de Favoritos', (tester) async {
     await openHome(tester);
-    repository.suspend('b1');
+    await repository.suspend('b1');
     Navigator.of(tester.element(find.byType(Scaffold)))
         .push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
     await tester.pumpAndSettle();
@@ -91,7 +91,7 @@ void main() {
     final business = repository.approvedBusinesses.firstWhere((b) => b.id == 'b1');
     cart.add(business.products[0], business, quantity: 2);
 
-    repository.suspend('b1');
+    await repository.suspend('b1');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Carrito'));
     await tester.pumpAndSettle();
@@ -113,7 +113,7 @@ void main() {
 
   testWidgets('los pedidos existentes no cambian si el negocio se suspende', (tester) async {
     await openHome(tester);
-    repository.suspend('b1');
+    await repository.suspend('b1');
     Navigator.of(tester.element(find.byType(Scaffold)))
         .push(MaterialPageRoute(builder: (_) => const OrdersScreen()));
     await tester.pumpAndSettle();

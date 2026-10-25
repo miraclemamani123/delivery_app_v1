@@ -25,7 +25,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(QuillaExpressApp(database: await openTestDatabase()));
+    await tester.pumpWidget(QuillaExpressApp(state: await openTestAppState()));
     final fogon = MockData.businesses[0];
     cart = CartScope.read(tester.element(find.byType(Scaffold)));
     cart.add(fogon.products[0], fogon, quantity: 2);
@@ -90,7 +90,7 @@ void main() {
 
   testWidgets('con sesión iniciada, va directo al checkout', (tester) async {
     await openCartWithProducts(tester);
-    SessionScope.read(tester.element(find.byType(Scaffold).last))
+    await SessionScope.read(tester.element(find.byType(Scaffold).last))
         .login('demo@quillaexpress.test', 'demo123');
 
     await tapButton(tester, 'Continuar con el pago');
