@@ -222,6 +222,26 @@ void main() {
       await tester.tap(find.text('Abrir panel del negocio'));
       await tester.pumpAndSettle();
       expect(find.byType(BusinessPanelScreen), findsOneWidget);
+      // Empieza en el Resumen.
+      expect(find.text('Pedidos ahora'), findsOneWidget);
+      expect(find.text('Todo al día: no hay pedidos por preparar'), findsOneWidget);
+      expect(find.text('5 productos en tu catálogo'), findsOneWidget);
+    });
+
+    testWidgets('el Resumen lleva a los pedidos por preparar', (tester) async {
+      final id = await placeDemoOrder();
+      await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const BusinessPanelScreen());
+      expect(find.text('Tienes 1 pedido por preparar'), findsOneWidget);
+
+      await tester.tap(find.text('Ver'));
+      await tester.pumpAndSettle();
+      expect(find.text('Por preparar (1)'), findsOneWidget);
+      expect(find.text('Pedido $id'), findsOneWidget);
+      expect(find.text('Pedido QX-1042'), findsNothing, reason: 'está en "En camino"');
+
+      await tester.ensureVisible(find.text('En camino (1)')); // la fila de filtros se desplaza
+      await tester.tap(find.text('En camino (1)'));
+      await tester.pumpAndSettle();
       expect(find.text('Pedido QX-1042'), findsOneWidget);
     });
 
@@ -289,13 +309,17 @@ void main() {
     testWidgets('"Pedido listo" asigna repartidor y lo muestra', (tester) async {
       final id = await placeDemoOrder();
       await openAs(tester, 'fogon@quillaexpress.test', 'demo123', const BusinessPanelScreen());
+      await tester.tap(find.text('Pedidos'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Pedido listo'));
       await tester.pumpAndSettle();
-
       expect(find.text('Pedido $id listo. Carlos Demo pasará a recogerlo.'), findsOneWidget);
+      expect(find.text('Pedido $id'), findsNothing, reason: 'ya no está por preparar');
+
+      await tester.tap(find.text('Esperando repartidor (1)'));
+      await tester.pumpAndSettle();
       expect(find.text('Repartidor: Carlos Demo (pasará a recogerlo)'), findsOneWidget);
-      expect(find.text('Repartidor: Carlos Demo (lo está llevando)'), findsOneWidget); // QX-1042
       expect(find.text('Marcar entregado'), findsNothing);
     });
   });

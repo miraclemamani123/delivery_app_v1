@@ -42,8 +42,38 @@ class BusinessPanel extends ChangeNotifier {
   List<Order> get orders => List.unmodifiable(_receivedOrders);
 
   /// Pedidos por preparar: los que el negocio tiene que atender ya.
-  List<Order> get activeOrders =>
-      [for (final order in _receivedOrders) if (order.status == OrderStatus.enPreparacion) order];
+  List<Order> get activeOrders => ordersWith(OrderStatus.enPreparacion);
+
+  List<Order> ordersWith(OrderStatus status) =>
+      [for (final order in _receivedOrders) if (order.status == status) order];
+
+  /// Entregados o cancelados.
+  List<Order> get finishedOrders => [
+        for (final order in _receivedOrders)
+          if (order.status == OrderStatus.entregado || order.status == OrderStatus.cancelado) order,
+      ];
+
+  // ---------- Resumen del día ----------
+
+  /// Pedidos de hoy que no se cancelaron.
+  List<Order> todayOrders({DateTime? now}) {
+    final today = _displayDate(now ?? DateTime.now());
+    return [
+      for (final order in _receivedOrders)
+        if (order.date == today && order.status != OrderStatus.cancelado) order,
+    ];
+  }
+
+  /// Ventas de hoy en S/ (pedidos no cancelados, con su envío).
+  double todaySales({DateTime? now}) => todayOrders(now: now).fold(0, (sum, order) => sum + order.total);
+
+  int deliveredToday({DateTime? now}) =>
+      todayOrders(now: now).where((order) => order.status == OrderStatus.entregado).length;
+
+  static String _displayDate(DateTime date) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year}';
+  }
 
   Future<void> loadOrders() async {
     _receivedOrders = await _orders.ordersOfBusiness(ownerEmail);
