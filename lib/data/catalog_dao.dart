@@ -56,6 +56,50 @@ class CatalogDao {
     }
   }
 
+  // ---------- Productos del panel del negocio ----------
+  // Todas las consultas se limitan al negocio del dueño con sesión: un
+  // negocio no puede tocar los productos de otro.
+
+  static const String _ownBusiness = '(SELECT id FROM businesses WHERE owner_user_id = '
+      '(SELECT id FROM users WHERE email = ?))';
+
+  /// Agrega un producto al negocio del dueño. Lanza DatabaseException si la
+  /// base rechaza algún dato (ej. un nombre repetido en el mismo negocio).
+  Future<void> addProduct(String ownerEmail, ProductDraft draft) async {
+    await _db.rawInsert(
+      'INSERT INTO products (business_id, name, description, price_cents, max_per_order) '
+      'VALUES ($_ownBusiness, ?, ?, ?, ?)',
+      [ownerEmail, ..._draftValues(draft)],
+    );
+  }
+
+  /// Devuelve false si el producto no es del negocio del dueño.
+  Future<bool> updateProduct(String ownerEmail, String productId, ProductDraft draft) async {
+    final updated = await _db.rawUpdate(
+      'UPDATE products SET name = ?, description = ?, price_cents = ?, max_per_order = ? '
+      'WHERE id = ? AND business_id = $_ownBusiness',
+      [..._draftValues(draft), DbIds.parse(productId, 'p'), ownerEmail],
+    );
+    return updated == 1;
+  }
+
+  /// Borra el producto. Los pedidos antiguos conservan su nombre y precio
+  /// (order_items.product_id pasa a NULL). Devuelve false si no es suyo.
+  Future<bool> deleteProduct(String ownerEmail, String productId) async {
+    final deleted = await _db.rawDelete(
+      'DELETE FROM products WHERE id = ? AND business_id = $_ownBusiness',
+      [DbIds.parse(productId, 'p'), ownerEmail],
+    );
+    return deleted == 1;
+  }
+
+  static List<Object?> _draftValues(ProductDraft draft) => [
+        draft.name.trim(),
+        draft.description.trim(),
+        DbFormat.toCents(draft.price),
+        draft.maxPerOrder,
+      ];
+
   static Product productFromRow(Map<String, Object?> row) => Product(
         id: DbIds.product(row['id'] as int),
         name: row['name'] as String,

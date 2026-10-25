@@ -156,6 +156,7 @@ class DbErrors {
     'couriers.plate': 'Esa placa ya está registrada',
     'couriers.user_id': 'Ya enviaste una solicitud',
     'payments.order_id': 'Este pedido ya fue pagado',
+    'products.business_id, products.name': 'Ya tienes un producto con ese nombre',
     'favorites.user_id, favorites.business_id': 'Ese negocio ya está en tus favoritos',
   };
 

@@ -2,6 +2,9 @@
 
 import '../core/constants/app_limits.dart';
 
+/// Datos del formulario de un producto (panel del negocio).
+typedef ProductDraft = ({String name, String description, double price, int maxPerOrder});
+
 class Product {
   final String id;
   final String name;

@@ -78,11 +78,50 @@ class OrdersDao {
   Future<List<Order>> ordersOf(String email) =>
       _orders('o.customer_user_id = (SELECT id FROM users WHERE email = ?)', [email]);
 
+  static const String _ownBusiness = '(SELECT id FROM businesses WHERE owner_user_id = '
+      '(SELECT id FROM users WHERE email = ?))';
+
+  /// Pedidos recibidos por el negocio del dueño, el más reciente primero.
+  Future<List<Order>> ordersOfBusiness(String ownerEmail) =>
+      _orders('o.business_id = $_ownBusiness', [ownerEmail]);
+
+  /// Cambia el estado de un pedido del negocio del dueño. Al pasar a
+  /// "en camino" se asigna automáticamente el repartidor aprobado con menos
+  /// pedidos en camino (si empatan, el más antiguo).
+  /// Devuelve null, o un mensaje si no se pudo. Los triggers revisan que el
+  /// cambio esté permitido (si no, lanza DatabaseException).
+  Future<String?> changeStatus(String ownerEmail, String orderId, OrderStatus status) {
+    final id = DbIds.parse(orderId, 'QX-');
+    return _db.transaction((txn) async {
+      final values = <String, Object?>{'status': orderStatusToDb(status)};
+      if (status == OrderStatus.enCamino) {
+        final couriers = await txn.rawQuery(
+          "SELECT r.id FROM couriers r WHERE r.status = 'aprobado' "
+          "ORDER BY (SELECT COUNT(*) FROM orders o WHERE o.courier_id = r.id AND o.status = 'en_camino'), r.id "
+          'LIMIT 1',
+        );
+        if (couriers.isEmpty) return 'No hay repartidores disponibles por ahora';
+        values['courier_id'] = couriers.single['id'];
+      }
+      final updated = await txn.update(
+        'orders',
+        values,
+        where: 'id = ? AND business_id = $_ownBusiness',
+        whereArgs: [id, ownerEmail],
+      );
+      return updated == 1 ? null : 'No se encontró el pedido';
+    });
+  }
+
   Future<List<Order>> _orders(String where, List<Object?> args) async {
     final rows = await _db.rawQuery('''
-      SELECT o.*, p.method, p.cash_given_cents, p.change_cents
+      SELECT o.*, p.method, p.cash_given_cents, p.change_cents,
+             cu.name AS customer_name, ru.name AS courier_name
       FROM orders o
       LEFT JOIN payments p ON p.order_id = o.id
+      JOIN users cu ON cu.id = o.customer_user_id
+      LEFT JOIN couriers r ON r.id = o.courier_id
+      LEFT JOIN users ru ON ru.id = r.user_id
       WHERE $where
       ORDER BY o.created_at DESC, o.id DESC
     ''', args);
@@ -117,6 +156,8 @@ class OrdersDao {
           ),
           cashGiven: row['cash_given_cents'] == null ? null : DbFormat.fromCents(row['cash_given_cents'] as int),
           changeDue: row['change_cents'] == null ? null : DbFormat.fromCents(row['change_cents'] as int),
+          customerName: row['customer_name'] as String?,
+          courierName: row['courier_name'] as String?,
         ),
     ];
   }
