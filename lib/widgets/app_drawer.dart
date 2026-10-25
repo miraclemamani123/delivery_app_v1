@@ -3,14 +3,12 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../screens/about_screen.dart';
-import '../screens/admin_panel_screen.dart';
 import '../screens/categories_screen.dart';
 import '../screens/favorites_screen.dart';
 import '../screens/help_screen.dart';
 import '../screens/login_screen.dart';
-import '../models/user.dart';
 import '../screens/orders_screen.dart';
-import 'partner_scope.dart';
+import 'account_menu_button.dart';
 import 'role_guard.dart';
 import 'session_scope.dart';
 
@@ -22,11 +20,10 @@ class AppDrawer extends StatelessWidget {
   Future<void> _openLogin(BuildContext context) async {
     final navigator = Navigator.of(context);
     final session = SessionScope.read(context);
-    final partners = PartnerScope.read(context);
     navigator.pop();
     final loggedIn = await navigator.push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen()));
     final user = session.currentUser;
-    if (loggedIn == true && user != null) openRoleHome(navigator, user, partners);
+    if (loggedIn == true && user != null) returnToRoleHome(navigator, user);
   }
 
   /// Cierra el drawer y abre la pantalla indicada.
@@ -51,18 +48,6 @@ class AppDrawer extends StatelessWidget {
               label: 'Iniciar sesión',
               onTap: () => _openLogin(context),
             ),
-          if (session.hasRole({UserRole.superadmin}))
-            _DrawerItem(
-              icon: Icons.admin_panel_settings_outlined,
-              label: 'Panel de administración',
-              onTap: () => _open(context, const AdminPanelScreen()),
-            ),
-          if (session.hasRole({UserRole.negocio, UserRole.repartidor}))
-            Builder(builder: (context) {
-              // Panel si ya fue aprobado; si no, el estado de la solicitud.
-              final home = partnerHome(session.currentUser!, PartnerScope.of(context));
-              return _DrawerItem(icon: home.icon, label: home.label, onTap: () => _open(context, home.screen));
-            }),
           _DrawerItem(
             icon: Icons.home_outlined,
             label: 'Inicio',
@@ -99,13 +84,7 @@ class AppDrawer extends StatelessWidget {
             _DrawerItem(
               icon: Icons.logout,
               label: 'Cerrar sesión',
-              onTap: () {
-                Navigator.pop(context);
-                session.logout();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Cerraste sesión.')),
-                );
-              },
+              onTap: () => logOutAndGoHome(context),
             ),
           ],
         ],

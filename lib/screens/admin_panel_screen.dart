@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/partner_application.dart';
 import '../models/user.dart';
+import '../widgets/account_menu_button.dart';
 import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
@@ -40,6 +41,8 @@ class _AdminPanelView extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Panel de administración'),
+          // Es el inicio del super admin: sin "atrás", con su menú de cuenta.
+          actions: [if (!Navigator.canPop(context)) const AccountMenuButton()],
           bottom: TabBar(
             // Sobre el AppBar verde, las pestañas usan el color de texto del AppBar.
             labelColor: onPrimary,

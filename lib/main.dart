@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
 import 'data/app_database.dart';
 import 'models/app_state.dart';
-import 'screens/home_screen.dart';
 import 'widgets/app_state_scope.dart';
 import 'widgets/cart_scope.dart';
 import 'widgets/partner_scope.dart';
+import 'widgets/role_guard.dart';
 import 'widgets/session_scope.dart';
 
 Future<void> main() async {
@@ -65,7 +65,8 @@ class _QuillaExpressAppState extends State<QuillaExpressApp> {
               title: 'QuillaExpress',
               debugShowCheckedModeBanner: false,
               theme: AppTheme.lightTheme,
-              home: const HomeScreen(),
+              // Cada rol tiene su propia pantalla de inicio (tienda o panel).
+              home: const RoleHome(),
             ),
           ),
         ),

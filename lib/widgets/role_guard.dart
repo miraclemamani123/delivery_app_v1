@@ -7,7 +7,9 @@ import '../models/user.dart';
 import '../screens/admin_panel_screen.dart';
 import '../screens/business_panel_screen.dart';
 import '../screens/courier_panel_screen.dart';
+import '../screens/home_screen.dart';
 import '../screens/partner_status_screen.dart';
+import 'partner_scope.dart';
 import 'responsive_center.dart';
 import 'session_scope.dart';
 
@@ -60,30 +62,39 @@ class RoleGuard extends StatelessWidget {
   }
 }
 
-/// Pantalla de un negocio o repartidor, según el estado de su solicitud:
-/// - aprobado: su panel ("Mi negocio" o "Mis entregas");
-/// - pendiente, rechazado o suspendido: el estado de su solicitud.
-({Widget screen, String label, IconData icon}) partnerHome(User user, PartnerRepository partners) {
-  final approved = partners.applicationOf(user.email)?.status == ApplicationStatus.aprobado;
-  if (!approved) {
-    return (screen: const PartnerStatusScreen(), label: 'Mi solicitud', icon: Icons.assignment_outlined);
+/// Pantalla de inicio según quién inició sesión. Cada rol tiene su propia
+/// "app", así "atrás" nunca lleva del panel a la tienda del cliente:
+/// - sin sesión o cliente: el Home (tienda);
+/// - super admin: su panel;
+/// - negocio o repartidor: su panel si ya fue aprobado; si no (pendiente,
+///   rechazado o suspendido), el estado de su solicitud.
+/// Cambia sola al iniciar o cerrar sesión, o cuando el admin aprueba o
+/// suspende la cuenta.
+class RoleHome extends StatelessWidget {
+  const RoleHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = SessionScope.of(context).currentUser;
+    final partners = PartnerScope.of(context);
+    return switch (user?.role) {
+      null || UserRole.cliente => const HomeScreen(),
+      UserRole.superadmin => const AdminPanelScreen(),
+      UserRole.negocio || UserRole.repartidor => partnerHome(user!, partners),
+    };
   }
-  return user.role == UserRole.negocio
-      ? (screen: const BusinessPanelScreen(), label: 'Mi negocio', icon: Icons.storefront)
-      : (screen: const CourierPanelScreen(), label: 'Mis entregas', icon: Icons.delivery_dining);
 }
 
-/// Después de iniciar sesión o registrarse, abre la pantalla que corresponde
-/// al rol: negocio y repartidor van a su panel si ya fueron aprobados (si no,
-/// ven el estado de su solicitud), y el super admin a su panel. El cliente se
-/// queda donde estaba.
-void openRoleHome(NavigatorState navigator, User user, PartnerRepository partners) {
-  final Widget? screen = switch (user.role) {
-    UserRole.negocio || UserRole.repartidor => partnerHome(user, partners).screen,
-    UserRole.superadmin => const AdminPanelScreen(),
-    UserRole.cliente => null,
-  };
-  if (screen != null) {
-    navigator.push(MaterialPageRoute(builder: (_) => screen));
-  }
+/// Inicio de un negocio o repartidor, según el estado de su solicitud.
+Widget partnerHome(User user, PartnerRepository partners) {
+  final approved = partners.applicationOf(user.email)?.status == ApplicationStatus.aprobado;
+  if (!approved) return const PartnerStatusScreen();
+  return user.role == UserRole.negocio ? const BusinessPanelScreen() : const CourierPanelScreen();
+}
+
+/// Después de iniciar sesión o registrarse: negocio, repartidor y admin
+/// vuelven a la primera pantalla, que ahora es su inicio (RoleHome). El
+/// cliente se queda donde estaba (por ejemplo, sigue hacia el pago).
+void returnToRoleHome(NavigatorState navigator, User user) {
+  if (user.role != UserRole.cliente) navigator.popUntil((route) => route.isFirst);
 }

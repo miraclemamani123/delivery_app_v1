@@ -5,6 +5,7 @@ import '../core/theme/app_theme.dart';
 import '../data/mock_data.dart';
 import '../models/partner_application.dart';
 import '../models/user.dart';
+import '../widgets/account_menu_button.dart';
 import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/role_guard.dart';
@@ -44,6 +45,8 @@ class _PartnerStatusView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(user.role == UserRole.negocio ? 'Mi solicitud de negocio' : 'Mi solicitud de repartidor'),
+        // Mientras no esté aprobado, es su inicio: menú de cuenta en vez de "atrás".
+        actions: [if (!Navigator.canPop(context)) const AccountMenuButton()],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

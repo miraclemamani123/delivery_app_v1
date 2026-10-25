@@ -7,6 +7,7 @@ import '../models/order.dart';
 import '../models/product.dart';
 import '../models/user.dart';
 import '../widgets/app_image.dart';
+import '../widgets/account_menu_button.dart';
 import '../widgets/app_state_scope.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/partner_scope.dart';
@@ -159,6 +160,8 @@ class _BusinessPanelViewState extends State<_BusinessPanelView> {
                   icon: const Icon(Icons.refresh),
                   onPressed: _panel.loadOrders,
                 ),
+                // Es el inicio del negocio: sin "atrás", con su menú de cuenta.
+                if (!Navigator.canPop(context)) const AccountMenuButton(),
               ],
             ),
             body: isWide

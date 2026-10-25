@@ -5,6 +5,7 @@ import '../core/theme/app_theme.dart';
 import '../models/courier_panel.dart';
 import '../models/order.dart';
 import '../models/user.dart';
+import '../widgets/account_menu_button.dart';
 import '../widgets/app_state_scope.dart';
 import '../widgets/partner_scope.dart';
 import '../widgets/order_timeline.dart';
@@ -97,6 +98,8 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
                 icon: const Icon(Icons.refresh),
                 onPressed: _panel.loadOrders,
               ),
+              // Es el inicio del repartidor: sin "atrás", con su menú de cuenta.
+              if (!Navigator.canPop(context)) const AccountMenuButton(),
             ],
             bottom: TabBar(
               // Sobre el AppBar verde, las pestañas usan el color de texto del AppBar.

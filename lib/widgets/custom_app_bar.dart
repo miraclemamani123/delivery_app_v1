@@ -2,12 +2,10 @@
 
 import 'package:flutter/material.dart';
 import '../screens/login_screen.dart';
-import '../models/user.dart';
-import '../screens/admin_panel_screen.dart';
 import '../screens/orders_screen.dart';
 import '../screens/register_screen.dart';
 import 'cart_icon_button.dart';
-import 'partner_scope.dart';
+import 'account_menu_button.dart';
 import 'role_guard.dart';
 import 'session_scope.dart';
 
@@ -88,10 +86,9 @@ class _AuthButtons extends StatelessWidget {
   Future<void> _openAuthScreen(BuildContext context, Widget screen) async {
     final navigator = Navigator.of(context);
     final session = SessionScope.read(context);
-    final partners = PartnerScope.read(context);
     final loggedIn = await navigator.push<bool>(MaterialPageRoute(builder: (_) => screen));
     final user = session.currentUser;
-    if (loggedIn == true && user != null) openRoleHome(navigator, user, partners);
+    if (loggedIn == true && user != null) returnToRoleHome(navigator, user);
   }
 
   @override
@@ -131,9 +128,9 @@ class _AuthButtons extends StatelessWidget {
   }
 }
 
-enum _UserAction { orders, myApplication, adminPanel, logout }
+enum _UserAction { orders, logout }
 
-/// Menú del usuario con sesión: su nombre, las opciones de su rol
+/// Menú del cliente con sesión: su nombre, Mis Pedidos
 /// y "Cerrar sesión".
 class _UserMenu extends StatelessWidget {
   const _UserMenu();
@@ -144,16 +141,8 @@ class _UserMenu extends StatelessWidget {
     switch (action) {
       case _UserAction.orders:
         Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersScreen()));
-      case _UserAction.adminPanel:
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelScreen()));
-      case _UserAction.myApplication:
-        final home = partnerHome(SessionScope.read(context).currentUser!, PartnerScope.read(context));
-        Navigator.push(context, MaterialPageRoute(builder: (_) => home.screen));
       case _UserAction.logout:
-        SessionScope.read(context).logout();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cerraste sesión.')),
-        );
+        logOutAndGoHome(context);
     }
   }
 
@@ -177,36 +166,15 @@ class _UserMenu extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(),
-        if (user.role == UserRole.cliente)
-          const PopupMenuItem(
+        // En el Home solo hay clientes: negocio, repartidor y admin tienen su
+        // propio inicio (RoleHome), con su menú de cuenta.
+        const PopupMenuItem(
             value: _UserAction.orders,
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.receipt_long_outlined),
               title: Text('Mis Pedidos'),
             ),
-          ),
-        if (user.role == UserRole.superadmin)
-          const PopupMenuItem(
-            value: _UserAction.adminPanel,
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.admin_panel_settings_outlined),
-              title: Text('Panel de administración'),
-            ),
-          ),
-        if (user.role == UserRole.negocio || user.role == UserRole.repartidor)
-          // "Mi negocio" / "Mis entregas" si ya fue aprobado; si no, "Mi solicitud".
-          PopupMenuItem(
-            value: _UserAction.myApplication,
-            child: Builder(builder: (context) {
-              final home = partnerHome(user, PartnerScope.of(context));
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(home.icon),
-                title: Text(home.label),
-              );
-            }),
           ),
         const PopupMenuItem(
           value: _UserAction.logout,
