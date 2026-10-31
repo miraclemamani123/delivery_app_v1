@@ -3,6 +3,9 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../data/mock_data.dart';
+import '../models/partner_application.dart';
+import '../models/user.dart';
+import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/session_scope.dart';
 import 'register_screen.dart';
@@ -216,8 +219,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Cuentas de prueba para la demo (datos ficticios de mock_data.dart).
-/// Al tocar una, se completan el correo y la contraseña.
+/// Cuentas de prueba para la demo (datos ficticios de mock_data.dart): las 4
+/// de siempre y las de los negocios y repartidores de ejemplo que están
+/// aprobados en la base. Al tocar una, se completan el correo y la contraseña.
 class _DemoAccounts extends StatelessWidget {
   final void Function(String email, String password) onSelected;
 
@@ -226,6 +230,23 @@ class _DemoAccounts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final partners = PartnerScope.of(context);
+    final accounts = [
+      ...MockData.users,
+      for (final user in MockData.partnerUsers)
+        if (partners.applicationOf(user.email)?.status == ApplicationStatus.aprobado) user,
+    ];
+
+    /// "Negocio · Restaurante El Fogón Quillabambino" o "Repartidor · pendiente".
+    String description(User user) {
+      final application = partners.applicationOf(user.email);
+      return [
+        user.role.label,
+        if (application is BusinessApplication) application.business.name,
+        if (application != null && application.status != ApplicationStatus.aprobado)
+          application.status.label.toLowerCase(),
+      ].join(' · ');
+    }
 
     return ExpansionTile(
       tilePadding: EdgeInsets.zero,
@@ -234,12 +255,12 @@ class _DemoAccounts extends StatelessWidget {
       title: Text('Cuentas de prueba', style: theme.textTheme.titleSmall),
       subtitle: Text('Datos ficticios para la demo', style: theme.textTheme.bodySmall),
       children: [
-        for (final user in MockData.users)
+        for (final user in accounts)
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
             title: Text(user.email),
-            subtitle: Text('${user.role.label} · clave: ${user.password!}'),
+            subtitle: Text('${description(user)} · clave: ${user.password!}'),
             trailing: const Icon(Icons.login, size: 18),
             onTap: () => onSelected(user.email, user.password!),
           ),

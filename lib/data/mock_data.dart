@@ -50,7 +50,7 @@ class MockData {
   ];
 
   /// Cuentas de los responsables de los negocios y repartidores de ejemplo.
-  /// Existen en la base, pero no se muestran en "Cuentas de prueba" del login.
+  /// "Cuentas de prueba" del login las muestra mientras estén aprobadas.
   static const List<User> partnerUsers = [
     User(
       name: 'Jorge Demo',

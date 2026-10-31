@@ -18,8 +18,9 @@ samples, guidance on mobile development, and a full API reference.
 
 ## Cuentas de prueba
 
-Datos ficticios para la demostración. Las cuatro primeras aparecen en
-"Cuentas de prueba" de la pantalla de inicio de sesión.
+Datos ficticios para la demostración. Todas aparecen en "Cuentas de prueba"
+de la pantalla de inicio de sesión: al tocar una se completan el correo y la
+clave.
 
 | Rol | Correo | Clave |
 |---|---|---|
@@ -29,9 +30,9 @@ Datos ficticios para la demostración. Las cuatro primeras aparecen en
 | Repartidor (solicitud pendiente) | `repartidor@quillaexpress.test` | `repartidor123` |
 
 Los responsables de los negocios y el repartidor de ejemplo también tienen
-cuenta, con la clave `demo123`, pero no aparecen en el login:
-`fogon@`, `selvadorada@`, `fruteria@`, `farmacia@` (negocios aprobados) y
-`carlos@` (repartidor aprobado), todos `@quillaexpress.test`.
+cuenta, con la clave `demo123`, y aparecen en "Cuentas de prueba" mientras
+estén aprobados: `fogon@`, `selvadorada@`, `fruteria@`, `farmacia@`
+(negocios) y `carlos@` (repartidor), todos `@quillaexpress.test`.
 
 Los favoritos y los pedidos de ejemplo son del Usuario Demo.
 

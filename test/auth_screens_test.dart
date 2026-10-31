@@ -55,7 +55,7 @@ void main() {
       expect(find.text('¡Hola, Usuario!'), findsOneWidget);
     });
 
-    testWidgets('"Cuentas de prueba" muestra solo las 4 de siempre', (tester) async {
+    testWidgets('"Cuentas de prueba" muestra las 4 de siempre y las aprobadas', (tester) async {
       await open(tester, const LoginScreen());
       await tester.ensureVisible(find.text('Cuentas de prueba'));
       await tester.tap(find.text('Cuentas de prueba'));
@@ -66,11 +66,32 @@ void main() {
         'admin@quillaexpress.test',
         'negocio@quillaexpress.test',
         'repartidor@quillaexpress.test',
+        // Negocios y repartidor aprobados.
+        'fogon@quillaexpress.test',
+        'selvadorada@quillaexpress.test',
+        'fruteria@quillaexpress.test',
+        'farmacia@quillaexpress.test',
+        'carlos@quillaexpress.test',
       ]) {
         expect(find.text(email), findsOneWidget);
       }
+      expect(find.text('Negocio · Restaurante El Fogón Quillabambino · clave: demo123'), findsOneWidget);
+      expect(find.text('Negocio · Juguería La Cocona Feliz · pendiente · clave: negocio123'), findsOneWidget);
+      expect(find.text('Repartidor · pendiente · clave: repartidor123'), findsOneWidget);
+    });
+
+    testWidgets('un negocio suspendido sale de "Cuentas de prueba"', (tester) async {
+      await open(tester, const LoginScreen());
+      await tester.ensureVisible(find.text('Cuentas de prueba'));
+      await tester.tap(find.text('Cuentas de prueba'));
+      await tester.pumpAndSettle();
+      expect(find.text('fogon@quillaexpress.test'), findsOneWidget);
+
+      await state.partners.suspend('b1');
+      await tester.pumpAndSettle();
+
       expect(find.text('fogon@quillaexpress.test'), findsNothing);
-      expect(find.text('carlos@quillaexpress.test'), findsNothing);
+      expect(find.text('carlos@quillaexpress.test'), findsOneWidget);
     });
   });
 
