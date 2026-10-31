@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../models/business.dart';
+import '../models/product.dart';
 import '../screens/business_detail_screen.dart';
 import '../screens/product_detail_screen.dart';
 import '../core/theme/app_theme.dart';
@@ -14,7 +15,11 @@ class BusinessCard extends StatelessWidget {
 
   final Business business;
 
-  const BusinessCard({super.key, required this.business});
+  /// Productos a mostrar en vez de los primeros (por ejemplo, los que
+  /// coinciden con la búsqueda del Inicio).
+  final List<Product>? highlightedProducts;
+
+  const BusinessCard({super.key, required this.business, this.highlightedProducts});
 
   void _openBusiness(BuildContext context) {
     Navigator.push(
@@ -26,7 +31,7 @@ class BusinessCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mainProducts = business.products.take(maxVisibleProducts).toList();
+    final mainProducts = (highlightedProducts ?? business.products).take(maxVisibleProducts).toList();
     final hiddenCount = business.products.length - mainProducts.length;
 
     return Card(

@@ -129,4 +129,62 @@ void main() {
     expect(find.text('Pedido QX-1042'), findsOneWidget);
     expect(find.text(fogon), findsOneWidget);
   });
+
+  group('buscador y categorías', () {
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('busca por producto, sin tildes, y muestra ese producto en la tarjeta', (tester) async {
+      await openHome(tester);
+      await search(tester, 'paracetamol');
+
+      expect(find.text('Farmacia San Martín'), findsOneWidget);
+      expect(find.text('Paracetamol 500mg (caja)'), findsOneWidget);
+      expect(find.text(fogon), findsNothing);
+      expect(find.text('Resultados (1)'), findsOneWidget);
+
+      await search(tester, 'panaderia'); // sin tilde
+      expect(find.text('Panadería Selva Dorada'), findsOneWidget);
+    });
+
+    testWidgets('sin resultados ofrece ver todos los negocios', (tester) async {
+      await openHome(tester);
+      await search(tester, 'pizza hawaiana');
+
+      expect(find.text('No encontramos "pizza hawaiana".'), findsOneWidget);
+      await tester.tap(find.text('Ver todos los negocios'));
+      await tester.pumpAndSettle();
+      expect(find.text(fogon), findsOneWidget);
+      expect(find.text('Negocios en Quillabamba'), findsOneWidget);
+    });
+
+    testWidgets('filtra por categoría', (tester) async {
+      await openHome(tester);
+      // La fila de categorías se desliza: primero se lleva "Farmacia" a la vista.
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Farmacia'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Farmacia'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Farmacia San Martín'), findsOneWidget);
+      expect(find.text(fogon), findsNothing);
+
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Todas'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Todas'));
+      await tester.pumpAndSettle();
+      expect(find.text(fogon), findsOneWidget);
+    });
+
+    testWidgets('con sesión saluda por el nombre y usa la dirección del último pedido', (tester) async {
+      await openHome(tester);
+      await SessionScope.read(tester.element(find.byType(Scaffold))).login('demo@quillaexpress.test', 'demo123');
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Qué pedimos hoy, Usuario?'), findsOneWidget);
+      expect(find.text('Entregar en Jr. Espinar 312, Quillabamba'), findsOneWidget);
+    });
+  });
 }

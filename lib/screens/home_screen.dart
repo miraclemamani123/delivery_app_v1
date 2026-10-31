@@ -1,20 +1,85 @@
 // lib/screens/home_screen.dart
 
 import 'package:flutter/material.dart';
+import '../models/business.dart';
+import '../models/product.dart';
 import '../widgets/custom_app_bar.dart';
 import '../widgets/business_card.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/category_bar.dart';
+import '../widgets/home_header.dart';
 import '../widgets/partner_scope.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/session_scope.dart';
 
-/// Inicio: negocios aprobados de Quillabamba (del repositorio en memoria).
-/// Cada tarjeta muestra directamente sus productos principales.
-class HomeScreen extends StatelessWidget {
+/// Inicio: saludo y dirección, buscador, categorías y los negocios aprobados
+/// de Quillabamba. Cada tarjeta muestra directamente sus productos.
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+  String? _category; // null = todas
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Minúsculas y sin tildes: "panaderia" encuentra "Panadería".
+  static String _normalize(String text) {
+    const accents = {'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u', 'ñ': 'n'};
+    return text.toLowerCase().split('').map((char) => accents[char] ?? char).join().trim();
+  }
+
+  /// Negocios que se muestran según la categoría y la búsqueda. Si el negocio
+  /// coincide por un producto, la tarjeta muestra esos productos primero.
+  List<(Business, List<Product>?)> _visibleBusinesses(List<Business> businesses) {
+    final query = _normalize(_query);
+    final results = <(Business, List<Product>?)>[];
+    for (final business in businesses) {
+      if (_category != null && business.category != _category) continue;
+      if (query.isEmpty ||
+          _normalize(business.name).contains(query) ||
+          _normalize(business.category).contains(query)) {
+        results.add((business, null));
+        continue;
+      }
+      final products = [
+        for (final product in business.products)
+          if (_normalize(product.name).contains(query) || _normalize(product.description).contains(query)) product,
+      ];
+      if (products.isNotEmpty) results.add((business, products));
+    }
+    return results;
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _category = null;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final businesses = PartnerScope.of(context).approvedBusinesses;
+    final theme = Theme.of(context);
+    final partners = PartnerScope.of(context);
+    final session = SessionScope.of(context);
+    final user = session.currentUser;
+    final businesses = partners.approvedBusinesses;
+    final visible = _visibleBusinesses(businesses);
+
+    // Dirección del último pedido (sin la referencia entre paréntesis).
+    final lastAddress = session.currentUserOrders.isEmpty ? null : session.currentUserOrders.first.address;
+    final address = lastAddress?.split(' (').first;
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -22,16 +87,77 @@ class HomeScreen extends StatelessWidget {
         textScale: MediaQuery.textScalerOf(context).scale(1),
       ),
       drawer: const AppDrawer(),
-      body: ResponsiveCenter(
-        child: businesses.isEmpty
-            ? const Center(child: Text('Todavía no hay negocios disponibles.'))
-            : ListView.builder(
-                padding: const EdgeInsets.only(top: 8, bottom: 16),
-                itemCount: businesses.length,
-                itemBuilder: (context, index) {
-                  return BusinessCard(business: businesses[index]);
-                },
-              ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          HomeHeader(
+            title: user == null ? 'Delivery en Quillabamba' : '¿Qué pedimos hoy, ${user.name.split(' ').first}?',
+            subtitle: address == null ? 'Llevamos lo que necesitas a tu puerta' : 'Entregar en $address',
+            searchController: _searchController,
+            onSearchChanged: (text) => setState(() => _query = text),
+          ),
+          const SizedBox(height: 12),
+          ResponsiveCenter(
+            child: CategoryBar(
+              categories: partners.categoriesWithBusinesses,
+              selected: _category,
+              onSelected: (category) => setState(() => _category = category),
+              scrollable: true,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ResponsiveCenter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text(
+                    _query.isEmpty && _category == null ? 'Negocios en Quillabamba' : 'Resultados (${visible.length})',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (businesses.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('Todavía no hay negocios disponibles.', textAlign: TextAlign.center),
+                  )
+                else if (visible.isEmpty)
+                  _NoResults(query: _query, onClear: _clearFilters),
+                for (final (business, products) in visible)
+                  BusinessCard(business: business, highlightedProducts: products),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoResults extends StatelessWidget {
+  final String query;
+  final VoidCallback onClear;
+
+  const _NoResults({required this.query, required this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          Icon(Icons.search_off, size: 48, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(height: 8),
+          Text(
+            query.trim().isEmpty ? 'No hay negocios en esta categoría.' : 'No encontramos "${query.trim()}".',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: onClear, child: const Text('Ver todos los negocios')),
+        ],
       ),
     );
   }
