@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../core/constants/app_limits.dart';
 import '../core/theme/app_theme.dart';
 import '../models/courier_panel.dart';
 import '../models/delivery_simulation.dart';
@@ -20,8 +21,8 @@ import '../widgets/session_scope.dart';
 import 'orders_screen.dart';
 import 'partner_status_screen.dart';
 
-/// Panel del repartidor: pestañas En camino (entregas pendientes) e Historial.
-/// Solo el rol repartidor, y solo si su cuenta está aprobada.
+/// Panel del repartidor: botón "Disponible" y pestañas Por recoger, En
+/// camino e Historial. Solo el rol repartidor, y solo si su cuenta está aprobada.
 class CourierPanelScreen extends StatelessWidget {
   const CourierPanelScreen({super.key});
 
@@ -118,29 +119,84 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
               ],
             ),
           ),
-          body: TabBarView(
+          body: Column(
             children: [
-              _DeliveriesList(
-                panel: _panel,
-                orders: _panel.toPickUp,
-                emptyText: 'Nada por recoger. Cuando un negocio marque un pedido como listo, '
-                    'te aparecerá aquí.',
-              ),
-              _DeliveriesList(
-                panel: _panel,
-                orders: _panel.activeDeliveries,
-                emptyText: 'No llevas pedidos ahora. Al recoger uno en el negocio, pasa aquí.',
-              ),
-              _DeliveriesList(
-                panel: _panel,
-                orders: _panel.history,
-                emptyText: 'Todavía no tienes entregas terminadas.',
+              _AvailabilityBar(panel: _panel),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _DeliveriesList(
+                      panel: _panel,
+                      orders: _panel.toPickUp,
+                      emptyText: 'Nada por recoger. Cuando un negocio marque un pedido como listo, '
+                          'te aparecerá aquí.',
+                    ),
+                    _DeliveriesList(
+                      panel: _panel,
+                      orders: _panel.activeDeliveries,
+                      emptyText: 'No llevas pedidos ahora. Al recoger uno en el negocio, pasa aquí.',
+                    ),
+                    _DeliveriesList(
+                      panel: _panel,
+                      orders: _panel.history,
+                      emptyText: 'Todavía no tienes entregas terminadas.',
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// Botón "Disponible": solo los repartidores disponibles reciben pedidos
+/// nuevos (como máximo AppLimits.maxActiveOrdersPerCourier a la vez).
+class _AvailabilityBar extends StatelessWidget {
+  final CourierPanel panel;
+
+  const _AvailabilityBar({required this.panel});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final available = panel.isAvailable;
+    final carrying = panel.toPickUp.length + panel.activeDeliveries.length;
+
+    return Material(
+      color: available ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerHighest,
+      child: ResponsiveCenter(
+        maxWidth: 720,
+        child: SwitchListTile(
+          value: available,
+          onChanged: (value) => _change(context, value),
+          secondary: Icon(available ? Icons.toggle_on : Icons.do_not_disturb_on_outlined),
+          title: Text(
+            available ? 'Disponible' : 'No disponible',
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Text(
+            available
+                ? 'Recibes pedidos nuevos. Llevas $carrying de ${AppLimits.maxActiveOrdersPerCourier} a la vez.'
+                : 'No recibes pedidos nuevos. Termina los que ya tienes.',
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _change(BuildContext context, bool available) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await panel.setAvailable(available);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(error ??
+          (available
+              ? 'Estás disponible: te llegarán los pedidos que esperan repartidor.'
+              : 'Ya no recibirás pedidos nuevos.')),
+    ));
   }
 }
 

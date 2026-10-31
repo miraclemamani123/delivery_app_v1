@@ -180,6 +180,22 @@ void main() {
       expect(find.text('Ya pagado (Yape / Plin). No cobres nada.'), findsOneWidget);
     });
 
+    testWidgets('el botón "Disponible" se apaga y se prende desde el panel', (tester) async {
+      await openAs(tester, 'carlos@quillaexpress.test', 'demo123', const CourierPanelScreen());
+      expect(find.text('Disponible'), findsOneWidget);
+      expect(find.text('Recibes pedidos nuevos. Llevas 1 de 2 a la vez.'), findsOneWidget);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('No disponible'), findsOneWidget);
+      expect(find.text('Ya no recibirás pedidos nuevos.'), findsOneWidget);
+      expect(carlos.isAvailable, isFalse, reason: 'se guardó en la base');
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('Disponible'), findsOneWidget);
+    });
+
     testWidgets('un repartidor pendiente no ve el botón', (tester) async {
       await openAs(tester, 'repartidor@quillaexpress.test', 'repartidor123', const PartnerStatusScreen());
       expect(find.text('Ver mis entregas'), findsNothing);
