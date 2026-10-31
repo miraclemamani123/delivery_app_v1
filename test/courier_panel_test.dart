@@ -105,6 +105,8 @@ void main() {
   });
 
   test('en efectivo muestra cuánto cobrar; con Yape no cobra nada', () async {
+    // Entrega el QX-1042 para tener lugar para dos pedidos (lleva 2 a la vez).
+    expect(await carlos.markDelivered(carlos.activeDeliveries.single), isNull);
     final cash = await readyOrder();
     expect(CourierPanel.amountToCollect(byId(cash)), 40.00);
     expect(byId(cash).changeDue, 10.00);

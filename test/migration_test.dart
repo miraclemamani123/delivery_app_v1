@@ -1,9 +1,10 @@
 // test/migration_test.dart
 //
 // Migraciones del esquema: una base creada con una versión anterior se abre
-// con la app actual (versión 3) y conserva todo.
+// con la app actual (versión 4) y conserva todo.
 // - 1 → 2: estado "listo" e historial de estados.
 // - 2 → 3: ubicaciones del mapa.
+// - 3 → 4: cola de pedidos, botón "Disponible" y reembolsos.
 
 import 'dart:io';
 
@@ -133,7 +134,7 @@ void main() {
 
   test('una base nueva se crea directo en la versión actual', () async {
     final database = await openTestDatabase();
-    expect((await database.db.rawQuery('PRAGMA user_version')).first.values.first, 3);
+    expect((await database.db.rawQuery('PRAGMA user_version')).first.values.first, AppDatabase.schemaVersion);
     await database.close();
   });
 
@@ -184,7 +185,7 @@ void main() {
     test('agrega las columnas y ubica los datos de ejemplo', () async {
       final database = await openTestDatabase(path: v2Path);
       final db = database.db;
-      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 3);
+      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, AppDatabase.schemaVersion);
 
       final businesses = await db.query('businesses', columns: ['id', 'latitude', 'longitude'], orderBy: 'id');
       expect(businesses, [
@@ -207,6 +208,125 @@ void main() {
       await expectLater(db.update('businesses', {'latitude': -12.86}, where: 'id = 2'), throwsA(isA<DatabaseException>()));
       await expectLater(
           db.update('orders', {'delivery_latitude': -12.9}, where: 'id = 1060'), throwsA(isA<DatabaseException>()));
+      await database.close();
+    });
+  });
+
+  group('3 → 4: cola de pedidos, "Disponible" y reembolsos', () {
+    late String v3Path;
+
+    /// Base versión 3: un repartidor aprobado, un pedido en camino con él,
+    /// uno cancelado pagado con Yape/Plin y otro cancelado en efectivo.
+    setUp(() async {
+      v3Path = '${Directory.systemTemp.createTempSync('qx_v3').path}/v3.db';
+      final schema = File('test/fixtures/schema_v3.sql').readAsStringSync();
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(
+        v3Path,
+        options: OpenDatabaseOptions(
+          version: 3,
+          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+          onCreate: (db, _) async {
+            for (final statement in AppDatabase.splitStatements(schema)) {
+              await db.execute(statement);
+            }
+          },
+        ),
+      );
+      Future<void> sql(String statement) => db.execute(statement);
+      final hash = 'a' * 64, salt = 'b' * 32;
+      await sql("INSERT INTO users (id, name, email, phone, role, password_hash, password_salt, password_iterations) VALUES "
+          "(1, 'Cliente', 'cliente@quillaexpress.test', '900000001', 'cliente', '$hash', '$salt', 1), "
+          "(2, 'Dueño', 'dueno@quillaexpress.test', '900000002', 'negocio', '$hash', '$salt', 1), "
+          "(3, 'Repartidor', 'rep@quillaexpress.test', '900000003', 'repartidor', '$hash', '$salt', 1)");
+      await sql("INSERT INTO categories (id, name) VALUES (1, 'Restaurante')");
+      await sql('INSERT INTO businesses (id, owner_user_id, category_id, name, description, address, phone, '
+          'delivery_min_minutes, delivery_max_minutes, delivery_fee_cents, latitude, longitude) VALUES '
+          "(1, 2, 1, 'Fogón de Prueba', 'Comida de prueba del valle', 'Jr. Prueba 1', '900000002', 20, 30, 300, -12.86, -72.69)");
+      await sql("UPDATE businesses SET status = 'aprobado' WHERE id = 1");
+      await sql("INSERT INTO products (id, business_id, name, description, price_cents, max_per_order) VALUES "
+          "(1, 1, 'Juane', 'Juane de gallina', 1500, 3)");
+      await sql("INSERT INTO couriers (id, user_id, vehicle) VALUES (1, 3, 'bicicleta')");
+      await sql("UPDATE couriers SET status = 'aprobado' WHERE id = 1");
+      const methods = {1070: 'yape_plin', 1071: 'yape_plin', 1072: 'efectivo', 1073: 'tarjeta'};
+      for (final MapEntry(key: id, value: method) in methods.entries) {
+        await sql('INSERT INTO orders (id, customer_user_id, business_id, business_name, delivery_address, '
+            'delivery_reference, subtotal_cents, delivery_fee_cents, total_cents, estimated_min_minutes, '
+            'estimated_max_minutes, created_at, delivery_latitude, delivery_longitude) VALUES '
+            "($id, 1, 1, 'Fogón de Prueba', 'Av. 1', 'Ref', 1500, 300, 1800, 20, 30, '2026-10-20 10:00:00', -12.87, -72.70)");
+        await sql("INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity) "
+            "VALUES ($id, 1, 'Juane', 1500, 1)");
+        final cash = method == 'efectivo' ? ', 2000, 200' : ', NULL, NULL';
+        await sql('INSERT INTO payments (order_id, method, amount_cents, cash_given_cents, change_cents) '
+            "VALUES ($id, '$method', 1800$cash)");
+      }
+      await sql("UPDATE orders SET status = 'listo', courier_id = 1 WHERE id = 1070");
+      await sql("UPDATE orders SET status = 'en_camino' WHERE id = 1070");
+      await sql("UPDATE orders SET status = 'cancelado' WHERE id IN (1071, 1072)");
+      await sql("UPDATE order_status_history SET changed_at = '2026-10-20 10:05:00' WHERE status = 'cancelado'");
+      await db.close();
+    });
+
+    test('conserva los pedidos y los repartidores quedan disponibles', () async {
+      final database = await openTestDatabase(path: v3Path);
+      final db = database.db;
+      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, AppDatabase.schemaVersion);
+
+      final orders = await db.query('orders',
+          columns: ['id', 'status', 'courier_id', 'delivery_latitude'], orderBy: 'id');
+      expect(orders, [
+        {'id': 1070, 'status': 'en_camino', 'courier_id': 1, 'delivery_latitude': -12.87},
+        {'id': 1071, 'status': 'cancelado', 'courier_id': null, 'delivery_latitude': -12.87},
+        {'id': 1072, 'status': 'cancelado', 'courier_id': null, 'delivery_latitude': -12.87},
+        {'id': 1073, 'status': 'en_preparacion', 'courier_id': null, 'delivery_latitude': -12.87},
+      ]);
+      expect(await db.query('order_items'), hasLength(4), reason: 'el detalle no se borró en cascada');
+      expect(await db.query('payments'), hasLength(4));
+      expect((await db.query('couriers', columns: ['available'])).single['available'], 1);
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      expect((await db.rawQuery('PRAGMA integrity_check')).first.values.first, 'ok');
+      await database.close();
+    });
+
+    test('los cancelados pagados con Yape/Plin o tarjeta reciben su reembolso', () async {
+      final database = await openTestDatabase(path: v3Path);
+      final refunds = await database.db.query('refunds', columns: ['order_id', 'amount_cents', 'refunded_at']);
+      expect(refunds, [
+        {'order_id': 1071, 'amount_cents': 1800, 'refunded_at': '2026-10-20 10:05:00'},
+      ], reason: 'el cancelado en efectivo no se reembolsa');
+      await database.close();
+    });
+
+    test('después de migrar valen la cola, el tope y los reembolsos', () async {
+      final database = await openTestDatabase(path: v3Path);
+      final db = database.db;
+
+      // Un pedido listo ya puede esperar sin repartidor (cola)...
+      await db.update('orders', {'status': 'listo'}, where: 'id = 1073');
+      // ...pero no salir sin repartidor.
+      await expectLater(db.update('orders', {'status': 'en_camino'}, where: 'id = 1073'),
+          throwsA(isA<DatabaseException>()));
+      // Un repartidor no disponible no recibe pedidos.
+      await db.update('couriers', {'available': 0}, where: 'id = 1');
+      await expectLater(db.update('orders', {'courier_id': 1}, where: 'id = 1073'), throwsA(isA<DatabaseException>()));
+      await db.update('couriers', {'available': 1}, where: 'id = 1');
+      await db.update('orders', {'courier_id': 1}, where: 'id = 1073');
+
+      // Cancelar un pedido pagado con tarjeta crea su reembolso (trigger nuevo).
+      final id = await db.insert('orders', {
+        'customer_user_id': 1, 'business_id': 1, 'business_name': 'Fogón de Prueba',
+        'delivery_address': 'Av. 1', 'delivery_reference': 'Ref', 'subtotal_cents': 1500,
+        'delivery_fee_cents': 300, 'total_cents': 1800, 'estimated_min_minutes': 20, 'estimated_max_minutes': 30,
+      });
+      expect(id, 1074, reason: 'el correlativo sigue después del último pedido');
+      await db.insert('order_items',
+          {'order_id': id, 'product_id': 1, 'product_name': 'Juane', 'unit_price_cents': 1500, 'quantity': 1});
+      await db.insert('payments', {'order_id': id, 'method': 'tarjeta', 'amount_cents': 1800});
+      await db.update('orders', {'status': 'cancelado'}, where: 'id = ?', whereArgs: [id]);
+      expect(await db.query('refunds', where: 'order_id = ?', whereArgs: [id]), hasLength(1));
+
+      // La cascada apunta a la tabla nueva.
+      await db.delete('orders', where: 'id = ?', whereArgs: [id]);
+      expect(await db.query('refunds', where: 'order_id = ?', whereArgs: [id]), isEmpty);
       await database.close();
     });
   });

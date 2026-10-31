@@ -247,6 +247,13 @@ class SampleDataLoader {
         'WHERE order_id = ? AND status = ?',
         [createdAt, id, orderStatusToDb(status)],
       );
+      // El reembolso (si lo crea el trigger al cancelar) lleva la misma hora.
+      if (status == OrderStatus.cancelado) {
+        await txn.rawUpdate(
+          "UPDATE refunds SET refunded_at = datetime(?, '+$minutes minutes') WHERE order_id = ?",
+          [createdAt, id],
+        );
+      }
     }
   }
 }

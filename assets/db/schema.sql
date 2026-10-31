@@ -9,9 +9,10 @@
 -- - Estados con CHECK, porque SQLite no tiene ENUM.
 -- - Los triggers rechazan datos inválidos con RAISE(ABORT, 'mensaje'); la app
 --   muestra ese mensaje al usuario.
--- - El tope de 10 unidades por pedido también está en
---   lib/core/constants/app_limits.dart (AppLimits.maxPerOrder). Si cambia,
---   hay que cambiarlo en los dos lugares.
+-- - El tope de 10 unidades por pedido y el de 2 pedidos a la vez por
+--   repartidor también están en lib/core/constants/app_limits.dart
+--   (AppLimits.maxPerOrder y AppLimits.maxActiveOrdersPerCourier). Si
+--   cambian, hay que cambiarlos en los dos lugares.
 --
 -- PRAGMA foreign_keys se activa en cada conexión (la app lo hace al abrir la
 -- base); aquí se repite para cuando el script se prueba a mano.
@@ -134,6 +135,9 @@ CREATE TABLE couriers (
   rejection_reason TEXT,
   applied_at       TEXT NOT NULL DEFAULT (date('now', 'localtime'))
                    CHECK (applied_at = date(applied_at)),
+  -- Botón "Disponible" del panel: 1 = recibe pedidos nuevos, 0 = no (termina
+  -- los que ya tiene).
+  available        INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
   CHECK ((vehicle = 'moto') = (plate IS NOT NULL)),
   CHECK ((status = 'rechazado') =
          (rejection_reason IS NOT NULL AND length(trim(rejection_reason)) > 0))
@@ -152,7 +156,9 @@ CREATE TABLE orders (
   customer_user_id      INTEGER NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
   -- Un pedido pertenece a UN solo negocio.
   business_id           INTEGER NOT NULL REFERENCES businesses (id) ON DELETE RESTRICT,
-  -- Sin asignar mientras se prepara; se asigna cuando el negocio lo marca "listo".
+  -- Sin asignar mientras se prepara; se asigna cuando el negocio lo marca
+  -- "listo". Si todos los repartidores están ocupados, el pedido listo espera
+  -- en cola sin repartidor y se le asigna al primero que se libere.
   courier_id            INTEGER REFERENCES couriers (id) ON DELETE RESTRICT,
   -- Copia del nombre al momento de la compra (el historial no cambia si el
   -- negocio se renombra).
@@ -174,8 +180,8 @@ CREATE TABLE orders (
   delivery_longitude    REAL CHECK (delivery_longitude BETWEEN -180 AND 180
                                     AND ((delivery_latitude IS NULL) = (delivery_longitude IS NULL))),
   CHECK (total_cents = subtotal_cents + delivery_fee_cents),
-  -- Desde "listo" (esperando repartidor) en adelante, alguien tiene que llevarlo.
-  CHECK (courier_id IS NOT NULL OR status IN ('en_preparacion', 'cancelado'))
+  -- Recogido o entregado, alguien lo llevó. "Listo" sin repartidor = en cola.
+  CHECK (courier_id IS NOT NULL OR status IN ('en_preparacion', 'listo', 'cancelado'))
 );
 
 -- El primer pedido creado sin id explícito será el 1001.
@@ -219,6 +225,17 @@ CREATE TABLE payments (
                             AND change_cents = cash_given_cents - amount_cents
            ELSE cash_given_cents IS NULL AND change_cents IS NULL
          END)
+);
+
+-- Reembolso simulado de un pedido cancelado que se pagó con Yape/Plin o
+-- tarjeta (en efectivo no se cobró nada). Lo crea el trigger
+-- trg_orders_refund al cancelar: la app nunca lo escribe.
+CREATE TABLE refunds (
+  id           INTEGER PRIMARY KEY,
+  order_id     INTEGER NOT NULL UNIQUE REFERENCES orders (id) ON DELETE CASCADE,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  refunded_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+               CHECK (refunded_at = datetime(refunded_at))
 );
 
 -- Historial de estados de cada pedido, con su hora. Lo llenan los triggers
@@ -359,13 +376,30 @@ BEGIN
   SELECT RAISE(ABORT, 'Cambio de estado no permitido para este pedido');
 END;
 
--- Solo se asigna un repartidor aprobado.
-CREATE TRIGGER trg_orders_courier_approved
+-- Asignación del repartidor: solo a un pedido listo (o al marcarlo listo),
+-- una sola vez, y a un repartidor aprobado, disponible y con cupo.
+-- El tope de 2 pedidos a la vez (listos o en camino) también está en
+-- AppLimits.maxActiveOrdersPerCourier. Si cambia, hay que cambiarlo en los dos lugares.
+CREATE TRIGGER trg_orders_courier_assign
 BEFORE UPDATE OF courier_id ON orders
-WHEN NEW.courier_id IS NOT NULL AND NEW.courier_id IS NOT OLD.courier_id
- AND (SELECT status FROM couriers WHERE id = NEW.courier_id) IS NOT 'aprobado'
+WHEN NEW.courier_id IS NOT OLD.courier_id
 BEGIN
-  SELECT RAISE(ABORT, 'Solo se puede asignar un repartidor aprobado');
+  SELECT RAISE(ABORT, 'Un pedido asignado no cambia de repartidor')
+  WHERE OLD.courier_id IS NOT NULL;
+
+  SELECT RAISE(ABORT, 'Solo se asigna repartidor a un pedido listo para recoger')
+  WHERE NEW.status IS NOT 'listo';
+
+  SELECT RAISE(ABORT, 'Solo se puede asignar un repartidor aprobado')
+  WHERE (SELECT status FROM couriers WHERE id = NEW.courier_id) IS NOT 'aprobado';
+
+  SELECT RAISE(ABORT, 'El repartidor no está disponible')
+  WHERE (SELECT available FROM couriers WHERE id = NEW.courier_id) IS NOT 1;
+
+  SELECT RAISE(ABORT, 'El repartidor ya lleva el máximo de pedidos a la vez')
+  WHERE (SELECT COUNT(*) FROM orders
+         WHERE courier_id = NEW.courier_id AND id <> NEW.id
+           AND status IN ('listo', 'en_camino')) >= 2;
 END;
 
 -- Cada cambio de estado queda en el historial con su hora.
@@ -453,7 +487,43 @@ BEGIN
   SELECT RAISE(ABORT, 'Un pago registrado no se modifica');
 END;
 
+-- ---------- Reembolsos ----------
+
+-- Al cancelar un pedido pagado con Yape/Plin o tarjeta se registra su
+-- reembolso (simulado) por el monto pagado.
+CREATE TRIGGER trg_orders_refund
+AFTER UPDATE OF status ON orders
+WHEN NEW.status = 'cancelado' AND OLD.status IS NOT 'cancelado'
+BEGIN
+  INSERT INTO refunds (order_id, amount_cents)
+  SELECT order_id, amount_cents FROM payments
+  WHERE order_id = NEW.id AND method <> 'efectivo';
+END;
+
+CREATE TRIGGER trg_refunds_insert_rules
+BEFORE INSERT ON refunds
+BEGIN
+  SELECT RAISE(ABORT, 'Solo se reembolsa un pedido cancelado')
+  WHERE (SELECT status FROM orders WHERE id = NEW.order_id) IS NOT 'cancelado';
+
+  SELECT RAISE(ABORT, 'Un pago en efectivo no se reembolsa: no se cobró nada')
+  WHERE (SELECT method FROM payments WHERE order_id = NEW.order_id) IS NOT 'yape_plin'
+    AND (SELECT method FROM payments WHERE order_id = NEW.order_id) IS NOT 'tarjeta';
+
+  SELECT RAISE(ABORT, 'El reembolso debe ser por el monto pagado')
+  WHERE NEW.amount_cents IS NOT (SELECT amount_cents FROM payments WHERE order_id = NEW.order_id);
+END;
+
+-- El pedido y el monto de un reembolso no cambian (la hora sí, para que los
+-- datos de ejemplo tengan una hora coherente con su pedido).
+CREATE TRIGGER trg_refunds_fixed
+BEFORE UPDATE OF order_id, amount_cents ON refunds
+BEGIN
+  SELECT RAISE(ABORT, 'Un reembolso registrado no se modifica');
+END;
+
 -- Versión del esquema. La 2 agregó el estado "listo" y el historial de
--- estados; la 3, las ubicaciones del mapa. Las bases anteriores se actualizan
--- con assets/db/migrations/v<N>.sql.
-PRAGMA user_version = 3;
+-- estados; la 3, las ubicaciones del mapa; la 4, la cola de pedidos, el
+-- botón "Disponible" del repartidor y los reembolsos. Las bases anteriores se
+-- actualizan con assets/db/migrations/v<N>.sql.
+PRAGMA user_version = 4;

@@ -27,7 +27,8 @@ class AppDatabase {
 
   /// Versión 2: estado "listo" del pedido e historial de estados.
   /// Versión 3: ubicaciones del mapa (negocios y puntos de entrega).
-  static const int schemaVersion = 3;
+  /// Versión 4: cola de pedidos, botón "Disponible" del repartidor y reembolsos.
+  static const int schemaVersion = 4;
 
   static String migrationAsset(int version) => 'assets/db/migrations/v$version.sql';
 

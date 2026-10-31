@@ -27,7 +27,7 @@ void main() {
     );
     expect(tables.map((row) => row['name']), [
       'businesses', 'categories', 'couriers', 'favorites', 'order_items',
-      'order_status_history', 'orders', 'payments', 'products', 'users',
+      'order_status_history', 'orders', 'payments', 'products', 'refunds', 'users',
     ]);
     final foreignKeys = await database.db.rawQuery('PRAGMA foreign_keys');
     expect(foreignKeys.first.values.first, 1);
@@ -117,6 +117,101 @@ void main() {
         error = e;
       }
       expect(DbErrors.message(error!), 'Ya existe una cuenta con ese correo');
+    });
+  });
+
+  group('cola de repartidores y reembolsos (esquema v4)', () {
+    /// Crea un pedido pagado del Fogón (b1) y devuelve su número.
+    Future<int> paidOrder({String method = 'yape_plin'}) async {
+      final db = database.db;
+      final business = (await db.query('businesses', where: 'id = 1')).single;
+      final product = (await db.query('products', where: 'business_id = 1', orderBy: 'id', limit: 1)).single;
+      final price = product['price_cents'] as int;
+      final fee = business['delivery_fee_cents'] as int;
+      final id = await db.insert('orders', {
+        'customer_user_id': 1, 'business_id': 1, 'business_name': business['name'],
+        'delivery_address': 'Av. 1', 'delivery_reference': 'Ref', 'subtotal_cents': price,
+        'delivery_fee_cents': fee, 'total_cents': price + fee,
+        'estimated_min_minutes': 30, 'estimated_max_minutes': 40,
+      });
+      await db.insert('order_items', {
+        'order_id': id, 'product_id': product['id'], 'product_name': product['name'],
+        'unit_price_cents': price, 'quantity': 1,
+      });
+      await db.insert('payments', {
+        'order_id': id, 'method': method, 'amount_cents': price + fee,
+        if (method == 'efectivo') ...{'cash_given_cents': price + fee, 'change_cents': 0},
+      });
+      return id;
+    }
+
+    Future<String> rejection(Future<Object?> action) async {
+      try {
+        await action;
+      } catch (error) {
+        return DbErrors.message(error);
+      }
+      fail('la base debió rechazarlo');
+    }
+
+    test('un pedido listo puede esperar en cola sin repartidor, pero no salir sin él', () async {
+      final id = await paidOrder();
+      await database.db.update('orders', {'status': 'listo'}, where: 'id = ?', whereArgs: [id]);
+      expect(
+        await rejection(database.db.update('orders', {'status': 'en_camino'}, where: 'id = ?', whereArgs: [id])),
+        'Algún dato no es válido. Revísalo e inténtalo de nuevo.',
+      );
+    });
+
+    test('un repartidor lleva como máximo 2 pedidos a la vez', () async {
+      // Carlos (r1) ya lleva el QX-1042 en camino.
+      final first = await paidOrder(), second = await paidOrder();
+      await database.db.update('orders', {'status': 'listo', 'courier_id': 1}, where: 'id = ?', whereArgs: [first]);
+      expect(
+        await rejection(database.db
+            .update('orders', {'status': 'listo', 'courier_id': 1}, where: 'id = ?', whereArgs: [second])),
+        'El repartidor ya lleva el máximo de pedidos a la vez',
+      );
+    });
+
+    test('solo recibe pedidos si está disponible, y un pedido asignado no cambia de repartidor', () async {
+      final id = await paidOrder();
+      await database.db.update('couriers', {'available': 0}, where: 'id = 1');
+      expect(
+        await rejection(
+            database.db.update('orders', {'status': 'listo', 'courier_id': 1}, where: 'id = ?', whereArgs: [id])),
+        'El repartidor no está disponible',
+      );
+      expect(
+        await rejection(database.db.update('orders', {'courier_id': null}, where: 'id = 1042')),
+        'Un pedido asignado no cambia de repartidor',
+      );
+    });
+
+    test('al cancelar un pedido pagado con Yape/Plin o tarjeta se crea su reembolso', () async {
+      // El cancelado de ejemplo (QX-1031, con tarjeta) ya tiene el suyo.
+      final sample = await database.db.query('refunds', where: 'order_id = 1031');
+      expect(sample.single['amount_cents'], 1000);
+      expect(sample.single['refunded_at'], '2026-09-20 12:10:00');
+
+      final yape = await paidOrder(), cash = await paidOrder(method: 'efectivo');
+      for (final id in [yape, cash]) {
+        await database.db.update('orders', {'status': 'cancelado'}, where: 'id = ?', whereArgs: [id]);
+      }
+      final refunds = await database.db.query('refunds', where: 'order_id IN (?, ?)', whereArgs: [yape, cash]);
+      expect(refunds.map((row) => row['order_id']), [yape], reason: 'en efectivo no se cobró nada');
+    });
+
+    test('la base no deja reembolsos a mano que no correspondan', () async {
+      final active = await paidOrder();
+      expect(
+        await rejection(database.db.insert('refunds', {'order_id': active, 'amount_cents': 100})),
+        'Solo se reembolsa un pedido cancelado',
+      );
+      expect(
+        await rejection(database.db.update('refunds', {'amount_cents': 1}, where: 'order_id = 1031')),
+        'Un reembolso registrado no se modifica',
+      );
     });
   });
 
