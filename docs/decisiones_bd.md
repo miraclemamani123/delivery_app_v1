@@ -14,10 +14,11 @@ El esquema está en `assets/db/schema.sql` y el diagrama en
 | `businesses` | El negocio **y** su solicitud en una sola fila. |
 | `products` | El catálogo de cada negocio, con su máximo por pedido. |
 | `favorites` | Los negocios favoritos de cada usuario. |
-| `couriers` | El repartidor y su solicitud. |
+| `couriers` | El repartidor y su solicitud, con su botón "Disponible". |
 | `orders` | El pedido. Siempre de un solo negocio. |
 | `order_items` | El detalle del pedido, con nombre y precio copiados. |
 | `payments` | El pago del pedido. Sin datos de tarjeta. |
+| `refunds` | El reembolso (simulado) de un pedido cancelado que se pagó con Yape/Plin o tarjeta. |
 | `order_status_history` | Cada cambio de estado del pedido, con su hora (para la línea de tiempo). |
 
 ## Decisiones, en palabras simples
@@ -40,15 +41,17 @@ SQLite no tiene ENUM, así que:
 - Toda solicitud **nace pendiente**.
 - El **motivo** es obligatorio si está rechazado, y no se permite si no lo está.
 
-Los pedidos funcionan igual (esquema versión 2):
+Los pedidos funcionan igual (esquema versión 2, con la cola de la 4):
 - en preparación → **listo para recoger** (lo marca el negocio; en ese
-  momento se asigna el repartidor) o cancelado;
+  momento se asigna el repartidor, o espera en cola si todos están ocupados)
+  o cancelado;
 - listo → **en camino** (el repartidor lo marca "Recogido" en el negocio) o
   cancelado;
 - en camino → **entregado** (lo marca el repartidor).
 
 Una vez recogido ya no se cancela. Entregado y cancelado son finales. La
-base exige repartidor desde "listo" en adelante.
+base exige repartidor para "en camino" y "entregado"; un pedido "listo" sin
+repartidor está en la cola (ver la decisión 19).
 
 ### 4. El número del pedido es su id
 `AUTOINCREMENT` nunca reutiliza un número, aunque se borre un pedido. Los
@@ -173,6 +176,45 @@ en cualquier momento, no hace falta guardar posiciones en la base. En una app
 real, el celular del repartidor enviaría su GPS a un servidor y se guardaría
 en una tabla de posiciones.
 
+### 19. Cola de repartidores, tope y botón "Disponible" (versión 4)
+Como en las apps reales, el cliente **paga primero** y el repartidor se
+asigna cuando la comida está lista. Si todos están ocupados, el pedido
+**espera en cola** y se asigna solo al primero que se libere.
+
+- **Tope:** un repartidor lleva como máximo **2 pedidos a la vez** (listos o
+  en camino), para no cargar cantidades grandes. Lo revisa el trigger
+  `trg_orders_courier_assign`, que además exige que el repartidor esté
+  aprobado y **disponible** (`couriers.available`), que el pedido esté listo
+  y que no cambie de repartidor una vez asignado. El número también está en
+  `AppLimits.maxActiveOrdersPerCourier`.
+- **Cola:** el pedido listo sin repartidor espera. La hora en que quedó listo
+  ya está en `order_status_history`, así que el orden de llegada no necesita
+  otra columna. Al **entregar** un pedido, al ponerse **disponible** o al
+  **aprobar o reactivar** a un repartidor, la app asigna la cola en orden de
+  llegada, dentro de la misma transacción.
+- **Antes de pagar** se cuentan los lugares: repartidores disponibles × 2,
+  menos los pedidos que todavía necesitan repartidor (en preparación o en
+  cola). Sin repartidores disponibles, o sin lugares, no se deja pagar; con 2
+  lugares o menos, se avisa "Alta demanda". Esta revisión está en la app y no
+  en un trigger porque es una **previsión**: entre el pago y "listo" pasan
+  minutos y los repartidores cambian.
+- **Espera máxima:** pasados 15 minutos en cola, el negocio ve el pedido en
+  rojo y el cliente puede cancelarlo. No se cancela solo: no hay servidor que
+  lo haga si nadie tiene la app abierta, y la comida ya está hecha.
+- **Migración:** para permitir "listo" sin repartidor hubo que cambiar un
+  CHECK de `orders`, así que `v4.sql` reconstruye la tabla como `v2.sql`.
+  `couriers.available` se agrega con `ALTER TABLE ... ADD COLUMN` (los
+  repartidores existentes quedan disponibles).
+
+### 20. Los reembolsos los registra la base
+Al cancelar un pedido pagado con Yape/Plin o tarjeta, el trigger
+`trg_orders_refund` guarda su reembolso en `refunds` por el monto pagado. En
+efectivo no hay reembolso: se cobra al entregar, así que no se cobró nada.
+La app nunca escribe la tabla, y `trg_refunds_insert_rules` no deja registrar
+un reembolso de un pedido no cancelado, de un pago en efectivo ni por otro
+monto. La migración crea el reembolso de los pedidos que ya estaban
+cancelados, con la hora en que se cancelaron.
+
 ## Casos que la base rechaza (probados)
 
 | Intento | Qué responde la base |
@@ -190,7 +232,12 @@ en una tabla de posiciones.
 | 11 unidades en el pedido | Un pedido no puede tener más de 10 unidades |
 | Vuelto mal calculado | `CHECK constraint failed: CASE method ...` |
 | Guardar un número de tarjeta | `table payments has no column named card_number` |
-| "Listo" o "En camino" sin repartidor | `CHECK constraint failed: courier_id IS NOT NULL ...` |
+| "En camino" sin repartidor | `CHECK constraint failed: courier_id IS NOT NULL ...` |
+| Un tercer pedido a la vez para un repartidor | El repartidor ya lleva el máximo de pedidos a la vez |
+| Asignar a un repartidor no disponible | El repartidor no está disponible |
+| Cambiar el repartidor de un pedido asignado | Un pedido asignado no cambia de repartidor |
+| Reembolsar un pedido que no está cancelado | Solo se reembolsa un pedido cancelado |
+| Editar el monto de un reembolso | Un reembolso registrado no se modifica |
 | Cancelar un pedido ya recogido | Cambio de estado no permitido para este pedido |
 | Guardar solo la latitud de un negocio | `CHECK constraint failed: longitude BETWEEN -180 AND 180 ...` |
 | Cambiar el punto de entrega de un pedido | Los datos de un pedido confirmado no se modifican |

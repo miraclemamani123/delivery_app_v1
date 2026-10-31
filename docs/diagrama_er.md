@@ -18,6 +18,7 @@ erDiagram
     products |o--o{ order_items : "se copia en"
     orders ||--|| payments : "se paga con"
     orders ||--|{ order_status_history : "registra"
+    orders ||--o| refunds : "se reembolsa con"
 
     users {
         int id PK
@@ -76,12 +77,13 @@ erDiagram
         text status "pendiente | aprobado | rechazado | suspendido"
         text rejection_reason
         text applied_at
+        int available "1 = recibe pedidos nuevos"
     }
     orders {
         int id PK "número correlativo: QX-1043"
         int customer_user_id FK
         int business_id FK "un solo negocio"
-        int courier_id FK "se asigna al marcarlo listo"
+        int courier_id FK "al marcarlo listo, o en cola hasta que se libere uno"
         text business_name "copia"
         text status "en_preparacion | listo | en_camino | entregado | cancelado"
         text delivery_address
@@ -112,6 +114,12 @@ erDiagram
         int change_cents "vuelto (solo efectivo)"
         text paid_at
     }
+    refunds {
+        int id PK
+        int order_id FK "UK: un reembolso por pedido"
+        int amount_cents "el monto pagado"
+        text refunded_at
+    }
     order_status_history {
         int id PK
         int order_id FK
@@ -130,23 +138,24 @@ erDiagram
 | categories 1 — 0..N businesses | Cada negocio pertenece a una categoría. |
 | businesses 1 — 0..N products | Cada producto es de un solo negocio. |
 | businesses 1 — 0..N orders | Cada pedido es de **un solo** negocio. |
-| couriers 0..1 — 0..N orders | Un pedido no tiene repartidor hasta que el negocio lo marca "listo". |
+| couriers 0..1 — 0..N orders | Un pedido no tiene repartidor hasta que el negocio lo marca "listo"; si todos están ocupados, espera en cola. Un repartidor lleva como máximo 2 a la vez. |
 | orders 1 — 1..N order_items | Un pedido tiene al menos un producto. |
 | products 0..1 — 0..N order_items | El detalle guarda una copia; si el producto se borra, queda la copia. |
 | orders 1 — 1 payments | Cada pedido tiene un pago. |
 | orders 1 — 1..N order_status_history | Cada cambio de estado del pedido queda registrado con su hora (lo escriben triggers). |
+| orders 1 — 0..1 refunds | Un pedido cancelado que se pagó con Yape/Plin o tarjeta tiene su reembolso (lo escribe un trigger). |
+| users N — N businesses (favorites) | Un usuario marca varios negocios y un negocio es favorito de varios usuarios. |
 
-## Estados del pedido (esquema versión 2)
+## Estados del pedido (esquema versión 4)
 
 ```mermaid
 stateDiagram-v2
     [*] --> en_preparacion : el cliente paga
-    en_preparacion --> listo : negocio "Pedido listo" (se asigna repartidor)
+    en_preparacion --> listo : negocio "Pedido listo" (repartidor con cupo o cola)
     en_preparacion --> cancelado : negocio
     listo --> en_camino : repartidor "Recogido"
-    listo --> cancelado : negocio
+    listo --> cancelado : negocio, o el cliente tras 15 min en cola
     en_camino --> entregado : repartidor "Entregado"
     entregado --> [*]
     cancelado --> [*]
 ```
-| users N — N businesses (favorites) | Un usuario marca varios negocios y un negocio es favorito de varios usuarios. |

@@ -50,6 +50,24 @@ repartidor con `carlos@quillaexpress.test` (los dos con clave `demo123`).
   **posición del repartidor es simulada** (no hay GPS): avanza del negocio al
   cliente a 15 km/h desde que lo recoge, en línea recta.
 
+## Repartidores y cola de pedidos
+
+- Cada repartidor lleva como máximo **2 pedidos a la vez** y puede ponerse
+  **"Disponible / No disponible"** desde su panel.
+- El cliente paga normal. Cuando el negocio marca **"Pedido listo"**, se
+  asigna un repartidor con cupo; si todos están ocupados, el pedido queda
+  **"Buscando repartidor"** y se asigna solo al primero que se libere.
+- Antes de pagar se revisa que haya lugar: sin repartidores disponibles (o
+  con todos los lugares ocupados) no deja pagar; con pocos lugares avisa
+  "Alta demanda".
+- Si un pedido espera más de **15 minutos**, el negocio lo ve en rojo y el
+  cliente puede **cancelarlo con reembolso** (simulado; en efectivo no se
+  cobró nada).
+
+Para probarlo con los datos de ejemplo: Carlos ya lleva un pedido en camino,
+así que con el Usuario Demo haz dos pedidos al Fogón y márcalos "listo"
+desde `fogon@`: el segundo queda en cola hasta que Carlos entregue uno.
+
 ## Base de datos
 
 QuillaExpress usa una base de datos **SQLite incorporada**: es un archivo dentro
@@ -74,7 +92,7 @@ La primera vez que se abre la app se crean las tablas y se cargan los datos de
 ejemplo de `lib/data/mock_data.dart`. Las veces siguientes se usan los datos
 guardados.
 
-El esquema va en la **versión 3**. Si el archivo es de una versión anterior, la
+El esquema va en la **versión 4**. Si el archivo es de una versión anterior, la
 app lo actualiza sola al abrirlo, sin perder datos
 ([`assets/db/migrations/`](assets/db/migrations/)).
 
