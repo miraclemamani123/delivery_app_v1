@@ -29,6 +29,25 @@ class CatalogDao {
     return [for (final row in rows) row['name'] as String];
   }
 
+  /// Lo más pedido: unidades vendidas de cada producto en los pedidos no
+  /// cancelados, de los negocios aprobados, de la más vendida a la menos.
+  Future<List<({String productId, int units})>> bestSellers({int limit = 8}) async {
+    final rows = await _db.rawQuery('''
+      SELECT oi.product_id, SUM(oi.quantity) AS units
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      JOIN products p ON p.id = oi.product_id
+      JOIN businesses b ON b.id = p.business_id
+      WHERE o.status <> 'cancelado' AND b.status = 'aprobado'
+      GROUP BY oi.product_id
+      ORDER BY units DESC, oi.product_id
+      LIMIT ?
+    ''', [limit]);
+    return [
+      for (final row in rows) (productId: DbIds.product(row['product_id'] as int), units: row['units'] as int),
+    ];
+  }
+
   /// Ids ("b1") de los negocios favoritos del usuario.
   Future<Set<String>> favoriteBusinessIds(String email) async {
     final rows = await _db.rawQuery('''

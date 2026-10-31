@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:app_delivey/data/catalog_dao.dart';
 import 'package:app_delivey/data/mock_data.dart';
 import 'package:app_delivey/main.dart';
 import 'package:app_delivey/models/app_state.dart';
@@ -75,6 +76,16 @@ void main() {
       session.logout();
       await session.login('demo@quillaexpress.test', 'demo123');
       expect(session.favoriteBusinessIds, {'b2', 'b3'});
+    });
+
+    test('lo más pedido suma unidades de pedidos no cancelados (GROUP BY)', () async {
+      final bestSellers = await CatalogDao(state.database).bestSellers();
+      // QX-1038: 6 Pan de Yuca y 1 Queque; QX-1042: 2 Chicharrón y 1 Jugo.
+      // QX-1031 (Alcohol en Gel) está cancelado: no cuenta.
+      expect(bestSellers.first.units, 6);
+      expect(bestSellers.map((seller) => seller.units), [6, 2, 1, 1]);
+      final alcohol = MockData.businesses[3].products.firstWhere((p) => p.name == 'Alcohol en Gel 250ml');
+      expect(bestSellers.map((seller) => seller.productId), isNot(contains(alcohol.id)));
     });
 
     test('sin sesión no se pueden guardar favoritos', () async {

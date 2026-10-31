@@ -187,4 +187,33 @@ void main() {
       expect(find.text('Entregar en Jr. Espinar 312, Quillabamba'), findsOneWidget);
     });
   });
+
+  group('secciones del Inicio', () {
+    testWidgets('con un pedido en curso muestra el aviso con "Seguir"', (tester) async {
+      await openHome(tester);
+      expect(find.textContaining('Pedido QX-1042'), findsNothing, reason: 'sin sesión no hay pedido');
+
+      await SessionScope.read(tester.element(find.byType(Scaffold))).login('demo@quillaexpress.test', 'demo123');
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido QX-1042 · En camino'), findsOneWidget);
+      expect(find.text('Carlos Demo lo lleva a tu dirección.'), findsOneWidget);
+      expect(find.text('Seguir'), findsOneWidget);
+    });
+
+    testWidgets('"Lo más pedido" ordena por unidades vendidas y los banners son reales', (tester) async {
+      await openHome(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lo más pedido'), findsOneWidget);
+      expect(find.text('6 vendidos'), findsOneWidget); // Pan de Yuca (QX-1038)
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('Envío desde S/ 3.00'), findsOneWidget);
+      expect(find.text('Llega desde 15 min'), findsOneWidget);
+
+      // Al buscar, solo se muestran los resultados.
+      await tester.enterText(find.byType(TextField), 'pan');
+      await tester.pumpAndSettle();
+      expect(find.text('Lo más pedido'), findsNothing);
+    });
+  });
 }

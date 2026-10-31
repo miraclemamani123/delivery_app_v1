@@ -35,4 +35,7 @@ class Business {
 
   /// "4.7", o "Nuevo" si todavía no tiene calificaciones.
   String get ratingLabel => rating > 0 ? rating.toStringAsFixed(1) : 'Nuevo';
+
+  /// Minutos mínimos de entrega: "25-35 min" → 25 (para ordenar "Más rápido").
+  int get minDeliveryMinutes => int.tryParse(RegExp(r'\d+').firstMatch(deliveryTime)?.group(0) ?? '') ?? 0;
 }
