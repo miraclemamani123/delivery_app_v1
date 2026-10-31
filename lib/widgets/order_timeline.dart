@@ -6,7 +6,8 @@ import '../models/order.dart';
 
 /// Línea de tiempo del pedido: Preparando → Listo → En camino → Entregado,
 /// con la hora de cada paso (de order_status_history). Si se canceló, el
-/// paso siguiente aparece como "Cancelado" en rojo.
+/// paso siguiente aparece como "Cancelado" en rojo; si está listo pero sin
+/// repartidor (en cola), "Buscando repartidor".
 class OrderTimeline extends StatelessWidget {
   final Order order;
 
@@ -36,9 +37,11 @@ class OrderTimeline extends StatelessWidget {
 
       final style = isCancelStep ? palette.cancelled : palette.forOrder(status);
       final time = isCancelStep ? times[OrderStatus.cancelado] : times[status];
+      // Listo sin repartidor: espera en la cola.
+      final waiting = status == OrderStatus.listo && order.isWaitingForCourier;
       children.add(Expanded(
         child: _Step(
-          label: isCancelStep ? 'Cancelado' : label,
+          label: isCancelStep ? 'Cancelado' : (waiting ? 'Buscando repartidor' : label),
           time: time == null ? null : _format(time, firstDate),
           color: style.color,
           icon: style.icon,

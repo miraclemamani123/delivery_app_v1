@@ -19,19 +19,30 @@ class OrdersScreen extends StatelessWidget {
     final userOrders = session.currentUserOrders;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mis Pedidos')),
+      appBar: AppBar(
+        title: const Text('Mis Pedidos'),
+        actions: [
+          if (session.isLoggedIn)
+            IconButton(tooltip: 'Actualizar pedidos', icon: const Icon(Icons.refresh), onPressed: session.reloadOrders),
+        ],
+      ),
       body: ResponsiveCenter(
         maxWidth: 720,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            const _SectionTitle('Tus pedidos'),
-            if (!session.isLoggedIn)
-              const _SectionNote('Inicia sesión para ver tus pedidos.')
-            else if (userOrders.isEmpty)
-              const _SectionNote('Todavía no tienes pedidos.'),
-            for (final order in userOrders) _OrderCard(order: order),
-          ],
+        // Deslizar hacia abajo vuelve a leer los pedidos (por ejemplo, para
+        // ver si ya le asignaron repartidor).
+        child: RefreshIndicator(
+          onRefresh: session.reloadOrders,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              const _SectionTitle('Tus pedidos'),
+              if (!session.isLoggedIn)
+                const _SectionNote('Inicia sesión para ver tus pedidos.')
+              else if (userOrders.isEmpty)
+                const _SectionNote('Todavía no tienes pedidos.'),
+              for (final order in userOrders) _OrderCard(order: order),
+            ],
+          ),
         ),
       ),
     );
@@ -72,6 +83,18 @@ class _OrderCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             OrderTimeline(order: order),
+            if (order.isWaitingForCourier) _WaitingNotice(order: order),
+            if (order.status == OrderStatus.cancelado && order.paymentMethod != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: _Detail(
+                  icon: Icons.currency_exchange,
+                  text: order.refundAmount != null
+                      ? 'Reembolsado S/ ${order.refundAmount!.toStringAsFixed(2)} a tu '
+                          '${order.paymentMethod!.label} (simulado).'
+                      : 'No se te cobró nada (pago en efectivo).',
+                ),
+              ),
             const Divider(height: 20),
             for (final item in order.items) Text(item, style: theme.textTheme.bodyMedium),
             if (order.paymentMethod != null || order.estimatedTime != null) ...[
@@ -151,6 +174,88 @@ class OrderStatusLabel extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Pedido listo que espera repartidor en cola. Pasados
+/// AppLimits.maxQueueWaitMinutes minutos, el cliente puede cancelarlo con
+/// reembolso.
+class _WaitingNotice extends StatelessWidget {
+  final Order order;
+
+  const _WaitingNotice({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final tooLong = order.waitedTooLong(now);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tooLong ? theme.colorScheme.errorContainer : AppColors.secondary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.hourglass_top, size: 20, color: tooLong ? theme.colorScheme.error : AppColors.secondaryText),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Tu pedido está listo y estamos buscando un repartidor: todos están ocupados '
+                  '(esperando hace ${order.minutesWaiting(now)} min). Se asigna al primero que se libere.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+          if (tooLong)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => _cancel(context),
+                style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                child: Text(
+                  order.paymentMethod == PaymentMethod.efectivo ? 'Cancelar pedido' : 'Cancelar y recibir reembolso',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _cancel(BuildContext context) async {
+    final cash = order.paymentMethod == PaymentMethod.efectivo;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Cancelar el pedido ${order.id}'),
+        content: Text(
+          cash
+              ? 'Pagabas en efectivo, así que no se te cobró nada.'
+              : 'Te devolveremos S/ ${order.total.toStringAsFixed(2)} a tu ${order.paymentMethod?.label ?? 'medio de pago'} (simulado).',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Seguir esperando')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Sí, cancelar')),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await SessionScope.read(context).cancelWaitingOrder(order);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(error ?? (cash ? 'Pedido ${order.id} cancelado.' : 'Pedido ${order.id} cancelado. Reembolso en camino.')),
+    ));
   }
 }
 

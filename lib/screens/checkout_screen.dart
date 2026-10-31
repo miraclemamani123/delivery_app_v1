@@ -59,6 +59,23 @@ class _CheckoutScreenState extends State<_CheckoutView> {
 
   PaymentMethod _method = PaymentMethod.efectivo;
 
+  // Repartidores disponibles y lugares libres (null mientras se consulta).
+  DeliveryCapacity? _capacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCapacity();
+  }
+
+  /// Revisa si hay repartidores para llevar el pedido. Devuelve el motivo si
+  /// no se puede pagar ahora, o null.
+  Future<String?> _loadCapacity() async {
+    final capacity = await SessionScope.read(context).deliveryCapacity();
+    if (mounted) setState(() => _capacity = capacity);
+    return capacity.blockReason;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -117,6 +134,15 @@ class _CheckoutScreenState extends State<_CheckoutView> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Un negocio de tu pedido ya no está disponible. Revisa tu carrito.')),
       );
+      return;
+    }
+
+    // Antes de cobrar: que haya un repartidor para llevarlo (pudo cambiar
+    // mientras se llenaba el formulario).
+    final blocked = await _loadCapacity();
+    if (!mounted) return;
+    if (blocked != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(blocked)));
       return;
     }
 
@@ -183,13 +209,20 @@ class _CheckoutScreenState extends State<_CheckoutView> {
                 );
                 final payment = _buildPaymentSection(cart);
                 final summary = _OrderSummary(cart: cart);
+                final blocked = _capacity?.blockReason != null;
                 final confirm = Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                  child: ElevatedButton.icon(
-                    onPressed: cart.isEmpty || _placing ? null : _confirmAndPay,
-                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                    icon: const Icon(Icons.lock_outline),
-                    label: Text('Confirmar y pagar · S/ ${cart.total.toStringAsFixed(2)}'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_capacity != null) _CapacityNotice(capacity: _capacity!, onRetry: _loadCapacity),
+                      ElevatedButton.icon(
+                        onPressed: cart.isEmpty || _placing || blocked ? null : _confirmAndPay,
+                        style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                        icon: const Icon(Icons.lock_outline),
+                        label: Text('Confirmar y pagar · S/ ${cart.total.toStringAsFixed(2)}'),
+                      ),
+                    ],
                   ),
                 );
 
@@ -603,5 +636,41 @@ class _ExpiryFormatter extends TextInputFormatter {
     if (digits.length > 4) digits = digits.substring(0, 4);
     final text = digits.length > 2 ? '${digits.substring(0, 2)}/${digits.substring(2)}' : digits;
     return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+}
+
+/// Aviso sobre los repartidores antes de pagar: no hay lugar (no se puede
+/// pagar) o hay alta demanda (se puede, pero puede demorar).
+class _CapacityNotice extends StatelessWidget {
+  final DeliveryCapacity capacity;
+  final Future<void> Function() onRetry;
+
+  const _CapacityNotice({required this.capacity, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final blockReason = capacity.blockReason;
+    if (blockReason == null && !capacity.highDemand) return const SizedBox.shrink();
+
+    final blocked = blockReason != null;
+    final color = blocked ? theme.colorScheme.error : AppColors.secondaryText;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: blocked ? theme.colorScheme.errorContainer : AppColors.secondary.withValues(alpha: 0.12),
+      child: ListTile(
+        leading: Icon(blocked ? Icons.delivery_dining_outlined : Icons.schedule, color: color),
+        title: Text(
+          blocked ? blockReason : 'Alta demanda: tu pedido puede demorar un poco más.',
+          style: theme.textTheme.bodyMedium?.copyWith(color: blocked ? theme.colorScheme.onErrorContainer : null),
+        ),
+        subtitle: blocked
+            ? const Text('No se te cobrará nada. Tu carrito se queda guardado.')
+            : const Text('Si todos los repartidores están ocupados, tu pedido espera al primero que se libere.'),
+        trailing: blocked
+            ? TextButton(onPressed: onRetry, child: const Text('Volver a revisar'))
+            : null,
+      ),
+    );
   }
 }

@@ -120,6 +120,10 @@ class _StatusHeader extends StatelessWidget {
 
     final (title, subtitle) = switch (order.status) {
       OrderStatus.enPreparacion => ('Se está preparando', '${order.businessName} está preparando tu pedido.'),
+      OrderStatus.listo when order.isWaitingForCourier => (
+          'Buscando repartidor',
+          'Tu pedido está listo. Todos los repartidores están ocupados: se asigna al primero que se libere.',
+        ),
       OrderStatus.listo => ('Listo para recoger', '$courier va al negocio a recogerlo.'),
       OrderStatus.enCamino =>
         simulation != null && simulation!.progress >= 1

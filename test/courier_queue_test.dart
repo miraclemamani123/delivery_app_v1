@@ -5,13 +5,17 @@
 // y se asigna solo al primero que se libere. Antes de pagar se revisa que
 // haya lugar, y el cliente puede cancelar con reembolso si espera demasiado.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app_delivey/core/constants/app_limits.dart';
+import 'package:app_delivey/main.dart';
 import 'package:app_delivey/models/app_state.dart';
 import 'package:app_delivey/models/business_panel.dart';
 import 'package:app_delivey/models/courier_panel.dart';
 import 'package:app_delivey/models/order.dart';
+import 'package:app_delivey/screens/checkout_screen.dart';
+import 'package:app_delivey/screens/orders_screen.dart';
 
 import 'helpers/test_database.dart';
 
@@ -195,6 +199,70 @@ void main() {
       final mine = state.session.currentUserOrders.firstWhere((o) => o.id == id);
       expect(mine.waitedTooLong(DateTime.now()), isFalse, reason: 'ya tiene repartidor');
       expect(await state.session.cancelWaitingOrder(mine), isNotNull);
+    });
+  });
+
+  group('pantallas del cliente', () {
+    Future<void> open(WidgetTester tester, Widget screen) async {
+      tester.view.physicalSize = const Size(500, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await state.session.login('demo@quillaexpress.test', 'demo123');
+      await tester.pumpWidget(QuillaExpressApp(state: state));
+      Navigator.of(tester.element(find.byType(Scaffold).first)).push(MaterialPageRoute(builder: (_) => screen));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('el pago avisa "alta demanda" y deja pagar', (tester) async {
+      final business = state.partners.approvedBusinesses.firstWhere((b) => b.id == 'b1');
+      state.cart.add(business.products.first, business);
+      await open(tester, const CheckoutScreen());
+
+      expect(find.text('Alta demanda: tu pedido puede demorar un poco más.'), findsOneWidget);
+      final pay = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Confirmar y pagar · S/ 22.00'));
+      expect(pay.onPressed, isNotNull);
+    });
+
+    testWidgets('sin repartidores disponibles el botón de pagar se desactiva', (tester) async {
+      await carlos.setAvailable(false);
+      final business = state.partners.approvedBusinesses.firstWhere((b) => b.id == 'b1');
+      state.cart.add(business.products.first, business);
+      await open(tester, const CheckoutScreen());
+
+      expect(find.text('No hay repartidores disponibles ahora. Intenta en unos minutos.'), findsOneWidget);
+      expect(find.text('No se te cobrará nada. Tu carrito se queda guardado.'), findsOneWidget);
+      final pay = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Confirmar y pagar · S/ 22.00'));
+      expect(pay.onPressed, isNull);
+
+      // El repartidor vuelve: "Volver a revisar" habilita el pago.
+      await carlos.setAvailable(true);
+      await tester.tap(find.text('Volver a revisar'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Confirmar y pagar · S/ 22.00')).onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('Mis Pedidos muestra la espera y, pasados 15 min, cancelar con reembolso', (tester) async {
+      final first = await placed(), waiting = await placed();
+      await ready(first);
+      await ready(waiting);
+      await readySince(waiting, const Duration(minutes: AppLimits.maxQueueWaitMinutes + 5));
+      await state.session.reloadOrders();
+      await open(tester, const OrdersScreen());
+
+      expect(find.text('Buscando repartidor'), findsWidgets);
+      expect(find.textContaining('estamos buscando un repartidor'), findsOneWidget);
+
+      await tester.tap(find.text('Cancelar y recibir reembolso'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sí, cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pedido $waiting cancelado. Reembolso en camino.'), findsOneWidget);
+      expect(find.text('Reembolsado S/ 22.00 a tu Yape / Plin (simulado).'), findsOneWidget);
     });
   });
 }
