@@ -216,4 +216,46 @@ void main() {
       expect(find.text('Lo más pedido'), findsNothing);
     });
   });
+
+  group('orden y tarjetas', () {
+    /// Nombres de los negocios en el orden en que aparecen (de arriba abajo).
+    List<String> businessOrder(WidgetTester tester) {
+      const names = [
+        'Restaurante El Fogón Quillabambino',
+        'Panadería Selva Dorada',
+        'Frutería La Quillabambina',
+        'Farmacia San Martín',
+      ];
+      final positions = {for (final name in names) name: tester.getTopLeft(find.text(name)).dy};
+      return names.toList()..sort((a, b) => positions[a]!.compareTo(positions[b]!));
+    }
+
+    Future<void> sortBy(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, label));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ordena por más rápido, envío más barato y mejor calificados', (tester) async {
+      await openHome(tester);
+
+      await sortBy(tester, 'Más rápido'); // Farmacia 15, Panadería 20, Frutería 25, Fogón 30
+      expect(businessOrder(tester).first, 'Farmacia San Martín');
+      expect(businessOrder(tester).last, fogon);
+
+      await sortBy(tester, 'Mejor calificados'); // Frutería 4.8 primero
+      expect(businessOrder(tester).first, 'Frutería La Quillabambina');
+
+      await sortBy(tester, 'Envío más barato');
+      expect(businessOrder(tester).last, fogon, reason: 'el Fogón cobra S/ 4.00, el más caro');
+    });
+
+    testWidgets('la tarjeta muestra calificación, tiempo y costo de envío', (tester) async {
+      await openHome(tester);
+      expect(find.text('30-40 min'), findsOneWidget);
+      expect(find.text('Envío S/ 4.00'), findsOneWidget);
+      expect(find.text('4.7'), findsOneWidget);
+    });
+  });
 }

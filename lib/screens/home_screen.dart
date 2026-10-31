@@ -40,6 +40,32 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Cuántos productos muestra "Lo más pedido".
   static const int _popularCount = 6;
 
+  /// Ancho máximo del contenido y desde cuánto las tarjetas van en 2 columnas.
+  static const double _maxWidth = 1200;
+  static const double _twoColumnsWidth = 900;
+
+  _Sort _sort = _Sort.recomendados;
+
+  /// Fila deslizable alineada a la izquierda, con el mismo ancho que el resto.
+  static Widget _row(Widget child) =>
+      ResponsiveCenter(maxWidth: _maxWidth, child: SizedBox(width: double.infinity, child: child));
+
+  /// Ordena los resultados; con empate, se mantiene el orden original.
+  List<(Business, List<Product>?)> _sorted(List<(Business, List<Product>?)> items) {
+    int compare((Business, List<Product>?) a, (Business, List<Product>?) b) => switch (_sort) {
+          _Sort.recomendados => 0,
+          _Sort.rapido => a.$1.minDeliveryMinutes.compareTo(b.$1.minDeliveryMinutes),
+          _Sort.envio => a.$1.deliveryFee.compareTo(b.$1.deliveryFee),
+          _Sort.calificados => b.$1.rating.compareTo(a.$1.rating),
+        };
+    final indexed = items.indexed.toList()
+      ..sort((a, b) {
+        final result = compare(a.$2, b.$2);
+        return result != 0 ? result : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, item) in indexed) item];
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -153,30 +179,30 @@ class _HomeScreenState extends State<HomeScreen> {
               onSearchChanged: (text) => setState(() => _query = text),
             ),
             const SizedBox(height: 12),
-            ResponsiveCenter(
-              child: CategoryBar(
-                categories: partners.categoriesWithBusinesses,
-                selected: _category,
-                onSelected: (category) => setState(() => _category = category),
-                scrollable: true,
-              ),
-            ),
+            _row(CategoryBar(
+              categories: partners.categoriesWithBusinesses,
+              selected: _category,
+              onSelected: (category) => setState(() => _category = category),
+              scrollable: true,
+            )),
             const SizedBox(height: 8),
             if (activeOrders.isNotEmpty)
-              ResponsiveCenter(child: ActiveOrderBanner(orders: activeOrders)),
+              ResponsiveCenter(maxWidth: _maxWidth, child: ActiveOrderBanner(orders: activeOrders)),
             // Mientras se busca o filtra, solo se muestran los resultados.
             if (!filtering) ...[
               const SizedBox(height: 8),
-              ResponsiveCenter(child: InfoBanners(businesses: businesses)),
+              _row(InfoBanners(businesses: businesses)),
               if (popular.isNotEmpty) ...[
                 const ResponsiveCenter(
+                  maxWidth: _maxWidth,
                   child: _SectionTitle(icon: Icons.local_fire_department, text: 'Lo más pedido'),
                 ),
-                ResponsiveCenter(child: PopularProducts(items: popular)),
+                _row(PopularProducts(items: popular)),
               ],
             ],
             const SizedBox(height: 8),
             ResponsiveCenter(
+              maxWidth: _maxWidth,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -187,6 +213,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
+                  if (visible.length > 1)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      child: Row(
+                        children: [
+                          for (final sort in _Sort.values) ...[
+                            ChoiceChip(
+                              label: Text(sort.label),
+                              avatar: Icon(sort.icon),
+                              selected: _sort == sort,
+                              onSelected: (_) => setState(() => _sort = sort),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                        ],
+                      ),
+                    ),
                   if (businesses.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(24),
@@ -194,8 +238,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     )
                   else if (visible.isEmpty)
                     _NoResults(query: _query, onClear: _clearFilters),
-                  for (final (business, products) in visible)
-                    BusinessCard(business: business, highlightedProducts: products),
+                  // En pantalla ancha (laptop), las tarjetas van en 2 columnas.
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cards = [
+                        for (final (business, products) in _sorted(visible))
+                          BusinessCard(business: business, highlightedProducts: products),
+                      ];
+                      if (constraints.maxWidth < _twoColumnsWidth) return Column(children: cards);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final column in [0, 1])
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  for (var i = column; i < cards.length; i += 2) cards[i],
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
@@ -204,6 +269,19 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+/// Orden de los negocios del Inicio.
+enum _Sort {
+  recomendados('Recomendados', Icons.thumb_up_alt_outlined),
+  rapido('Más rápido', Icons.bolt),
+  envio('Envío más barato', Icons.savings_outlined),
+  calificados('Mejor calificados', Icons.star_outline);
+
+  final String label;
+  final IconData icon;
+
+  const _Sort(this.label, this.icon);
 }
 
 class _SectionTitle extends StatelessWidget {

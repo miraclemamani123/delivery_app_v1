@@ -66,7 +66,7 @@ class BusinessCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${business.category} · ${business.deliveryTime}',
+                          business.category,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -74,9 +74,23 @@ class BusinessCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.star, size: 18, color: AppColors.secondary),
-                  const SizedBox(width: 2),
-                  Text(business.ratingLabel, style: theme.textTheme.labelLarge),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // Calificación, tiempo y costo de envío, como en las apps de delivery.
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _Badge(icon: Icons.star, text: business.ratingLabel, color: AppColors.secondaryText),
+                  _Badge(icon: Icons.schedule, text: business.deliveryTime, color: AppColors.primary),
+                  _Badge(
+                    icon: Icons.delivery_dining,
+                    text: business.deliveryFee == 0
+                        ? 'Envío gratis'
+                        : 'Envío S/ ${business.deliveryFee.toStringAsFixed(2)}',
+                    color: AppColors.primary,
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -130,6 +144,36 @@ class BusinessCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  const _Badge({required this.icon, required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }
