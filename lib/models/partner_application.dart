@@ -124,6 +124,9 @@ class CourierApplication extends PartnerApplication {
   final VehicleType vehicle;
   final String? plate; // solo si es moto (ficticia)
 
+  /// Botón "Disponible" del panel: solo los disponibles reciben pedidos nuevos.
+  final bool available;
+
   const CourierApplication({
     required super.id,
     required super.ownerEmail,
@@ -134,6 +137,7 @@ class CourierApplication extends PartnerApplication {
     required this.name,
     required this.vehicle,
     this.plate,
+    this.available = true,
   });
 
   @override
@@ -161,6 +165,7 @@ class CourierApplication extends PartnerApplication {
       name: name,
       vehicle: vehicle,
       plate: plate,
+      available: available,
     );
   }
 }

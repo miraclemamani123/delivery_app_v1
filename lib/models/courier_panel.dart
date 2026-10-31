@@ -29,6 +29,19 @@ class CourierPanel extends ChangeNotifier {
   /// Solo un repartidor aprobado usa el panel.
   bool get isApproved => courier?.status == ApplicationStatus.aprobado;
 
+  /// Botón "Disponible": solo los disponibles reciben pedidos nuevos.
+  bool get isAvailable => courier?.available ?? false;
+
+  /// Se pone disponible (recibe los pedidos en cola) o no disponible
+  /// (termina los que ya tiene). Devuelve null, o un mensaje de error.
+  Future<String?> setAvailable(bool available) async {
+    if (!isApproved) return 'Tu cuenta de repartidor no está activa';
+    final error = await _partners.setCourierAvailable(courierEmail, available);
+    if (error != null) return error;
+    await loadOrders();
+    return null;
+  }
+
   /// Por recoger: listos en el negocio, esperando a este repartidor.
   List<Order> get toPickUp =>
       [for (final order in _assigned) if (order.status == OrderStatus.listo) order];

@@ -106,6 +106,23 @@ class PartnerRepository extends ChangeNotifier {
     try {
       final updated = await _dao.changeStatus(id, to, reason: reason);
       if (!updated) return 'No se encontró la solicitud';
+      // Un repartidor aprobado o reactivado recibe los pedidos en cola.
+      if (current is CourierApplication && to == ApplicationStatus.aprobado) await _dao.assignWaitingOrders();
+    } on DatabaseException catch (error) {
+      return DbErrors.message(error);
+    }
+    await load();
+    return null;
+  }
+
+  // ---------- Disponibilidad del repartidor ----------
+
+  /// Botón "Disponible" del panel del repartidor. Al ponerse disponible
+  /// recibe los pedidos en cola. Devuelve null, o un mensaje de error.
+  Future<String?> setCourierAvailable(String courierEmail, bool available) async {
+    try {
+      final updated = await _dao.setCourierAvailable(courierEmail, available);
+      if (!updated) return 'No se encontró tu cuenta de repartidor';
     } on DatabaseException catch (error) {
       return DbErrors.message(error);
     }

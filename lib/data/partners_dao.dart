@@ -6,6 +6,7 @@ import '../models/business.dart';
 import '../models/partner_application.dart';
 import 'app_database.dart';
 import 'catalog_dao.dart';
+import 'orders_dao.dart';
 
 /// Solicitudes de negocios (tabla businesses, con sus productos) y de
 /// repartidores (tabla couriers). Cada fila es a la vez la solicitud y el
@@ -77,6 +78,7 @@ class PartnersDao {
           name: row['name'] as String,
           vehicle: vehicleFromDb(row['vehicle'] as String),
           plate: row['plate'] as String?,
+          available: row['available'] == 1,
         ),
     ];
   }
@@ -95,6 +97,23 @@ class PartnersDao {
     );
     return updated == 1;
   }
+
+  /// Botón "Disponible" del repartidor con sesión. Al ponerse disponible
+  /// recibe los pedidos que esperaban en cola. Devuelve false si no existe.
+  Future<bool> setCourierAvailable(String courierEmail, bool available) => _db.transaction((txn) async {
+        final updated = await txn.update(
+          'couriers',
+          {'available': available ? 1 : 0},
+          where: 'user_id = (SELECT id FROM users WHERE email = ?)',
+          whereArgs: [courierEmail],
+        );
+        if (available) await OrdersDao.assignWaitingOrders(txn);
+        return updated == 1;
+      });
+
+  /// Asigna los pedidos en cola (por ejemplo, al aprobar o reactivar a un
+  /// repartidor).
+  Future<void> assignWaitingOrders() => _db.transaction(OrdersDao.assignWaitingOrders);
 
   static (String, int?) _tableAndId(String id) => id.startsWith('r')
       ? ('couriers', DbIds.parse(id, 'r'))

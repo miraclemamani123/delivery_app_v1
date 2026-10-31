@@ -161,6 +161,11 @@ class Session extends ChangeNotifier {
     if (cart.isEmpty) return (order: null, error: 'Tu carrito está vacío');
 
     try {
+      // Sin repartidores disponibles, o con todos los lugares ocupados, no se
+      // acepta el pedido (no se cobra algo que nadie podrá llevar).
+      final blocked = (await _orders.deliveryCapacity()).blockReason;
+      if (blocked != null) return (order: null, error: blocked);
+
       final order = await _orders.placeOrder(
         customerEmail: user.email,
         items: cart.items,
@@ -176,6 +181,27 @@ class Session extends ChangeNotifier {
     } on DatabaseException catch (error) {
       return (order: null, error: DbErrors.message(error));
     }
+  }
+
+  /// Cuántos pedidos más se pueden repartir ahora (el pago lo revisa antes
+  /// de mostrar el botón "Pagar").
+  Future<DeliveryCapacity> deliveryCapacity() => _orders.deliveryCapacity();
+
+  /// El cliente cancela un pedido suyo que esperó repartidor demasiado
+  /// tiempo ([Order.waitedTooLong]); si lo pagó con Yape/Plin o tarjeta, la
+  /// base registra el reembolso. Devuelve null, o un mensaje de error.
+  Future<String?> cancelWaitingOrder(Order order) async {
+    final user = _currentUser;
+    if (user == null) return 'Inicia sesión para cancelar tu pedido';
+    if (!order.waitedTooLong(DateTime.now())) return 'Tu pedido todavía puede salir pronto. Espera unos minutos.';
+    try {
+      final error = await _orders.cancelWaitingOrder(user.email, order.id);
+      if (error != null) return error;
+    } on DatabaseException catch (error) {
+      return DbErrors.message(error);
+    }
+    await reloadOrders();
+    return null;
   }
 
   void logout() {

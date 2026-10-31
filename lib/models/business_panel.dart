@@ -47,6 +47,18 @@ class BusinessPanel extends ChangeNotifier {
   List<Order> ordersWith(OrderStatus status) =>
       [for (final order in _receivedOrders) if (order.status == status) order];
 
+  /// Listos para recoger; primero los que llevan más tiempo esperando
+  /// repartidor en cola.
+  List<Order> readyOrders({DateTime? now}) {
+    final time = now ?? DateTime.now();
+    return ordersWith(OrderStatus.listo)
+      ..sort((a, b) => b.minutesWaiting(time).compareTo(a.minutesWaiting(time)));
+  }
+
+  /// En cola desde hace AppLimits.maxQueueWaitMinutes minutos o más.
+  List<Order> ordersWaitingTooLong({DateTime? now}) =>
+      [for (final order in _receivedOrders) if (order.waitedTooLong(now ?? DateTime.now())) order];
+
   /// Entregados o cancelados.
   List<Order> get finishedOrders => [
         for (final order in _receivedOrders)
@@ -123,7 +135,7 @@ class BusinessPanel extends ChangeNotifier {
   }
 
   // ---------- Pedidos ----------
-  // en preparación → listo (se asigna repartidor) o cancelado;
+  // en preparación → listo (se asigna repartidor o espera en cola) o cancelado;
   // listo → cancelado (mientras no lo recojan). "Recogido" y "Entregado" los
   // marca solo el repartidor (CourierPanel).
 

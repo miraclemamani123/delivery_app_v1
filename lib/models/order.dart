@@ -1,11 +1,14 @@
 // lib/models/order.dart
 
+import '../core/constants/app_limits.dart';
 import 'geo_point.dart';
 
 /// Estados del pedido:
-/// en preparación → listo para recoger (el negocio; se asigna repartidor)
-/// → en camino (el repartidor lo recogió) → entregado (el repartidor).
-/// El negocio puede cancelar solo antes de que lo recojan.
+/// en preparación → listo para recoger (el negocio; se asigna repartidor, o
+/// espera en cola si todos están ocupados) → en camino (el repartidor lo
+/// recogió) → entregado (el repartidor).
+/// El negocio puede cancelar solo antes de que lo recojan; el cliente, si
+/// espera en cola más de AppLimits.maxQueueWaitMinutes minutos.
 enum OrderStatus {
   enPreparacion('En preparación'),
   listo('Listo para recoger'),
@@ -48,6 +51,7 @@ class Order {
   final String? estimatedTime; // ej. "30-40 min"
   final double? cashGiven; // "paga con", solo para pagos en efectivo
   final double? changeDue; // vuelto, solo para pagos en efectivo
+  final double? refundAmount; // reembolso simulado si se canceló (Yape/Plin o tarjeta)
 
   // Para los paneles del negocio y del repartidor.
   final String? customerName;
@@ -70,6 +74,27 @@ class Order {
     return null;
   }
 
+  /// Hora en que el negocio lo marcó listo, del historial.
+  DateTime? get readyAt {
+    for (final change in history) {
+      if (change.status == OrderStatus.listo) return DateTime.parse(change.changedAt);
+    }
+    return null;
+  }
+
+  /// Listo pero sin repartidor: espera en la cola al primero que se libere.
+  bool get isWaitingForCourier => status == OrderStatus.listo && courierName == null;
+
+  /// Minutos que lleva esperando repartidor (0 si no está en cola).
+  int minutesWaiting(DateTime now) {
+    final ready = readyAt;
+    return isWaitingForCourier && ready != null ? now.difference(ready).inMinutes : 0;
+  }
+
+  /// Esperó demasiado: el negocio lo ve en rojo y el cliente puede cancelarlo
+  /// con reembolso.
+  bool waitedTooLong(DateTime now) => minutesWaiting(now) >= AppLimits.maxQueueWaitMinutes;
+
   const Order({
     required this.id,
     required this.businessName,
@@ -82,6 +107,7 @@ class Order {
     this.estimatedTime,
     this.cashGiven,
     this.changeDue,
+    this.refundAmount,
     this.customerName,
     this.courierName,
     this.businessAddress,
@@ -89,4 +115,29 @@ class Order {
     this.deliveryLocation,
     this.history = const [],
   });
+}
+
+/// Cuántos pedidos más se pueden repartir ahora; se revisa antes de pagar.
+/// Lugares = repartidores disponibles × pedidos que lleva cada uno a la vez.
+/// Pendientes = pedidos que todavía necesitan repartidor (en preparación o
+/// listos en cola). Es una previsión: el repartidor se asigna al final.
+class DeliveryCapacity {
+  final int availableCouriers;
+  final int pendingOrders;
+
+  const DeliveryCapacity({required this.availableCouriers, required this.pendingOrders});
+
+  int get slots => availableCouriers * AppLimits.maxActiveOrdersPerCourier;
+
+  int get remaining => slots - pendingOrders;
+
+  /// Motivo por el que no se puede pagar ahora, o null si se puede.
+  String? get blockReason {
+    if (availableCouriers == 0) return 'No hay repartidores disponibles ahora. Intenta en unos minutos.';
+    if (remaining <= 0) return 'Hay muchos pedidos en este momento. Intenta en unos minutos.';
+    return null;
+  }
+
+  /// Se puede pagar, pero quedan pocos lugares: el pedido puede demorar más.
+  bool get highDemand => blockReason == null && remaining <= AppLimits.highDemandSlots;
 }

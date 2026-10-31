@@ -153,13 +153,18 @@ void main() {
       expect(orderById(id).courierName, 'Luis Demo');
     });
 
-    test('sin repartidores aprobados el pedido no pasa a "listo"', () async {
+    test('sin repartidores aprobados el pedido listo espera en cola', () async {
       final id = await placeDemoOrder();
       await state.partners.suspend('r1');
 
-      final error = await fogon.changeOrderStatus(orderById(id), OrderStatus.listo);
-      expect(error, 'No hay repartidores disponibles por ahora');
-      expect(orderById(id).status, OrderStatus.enPreparacion);
+      expect(await fogon.changeOrderStatus(orderById(id), OrderStatus.listo), isNull);
+      expect(orderById(id).status, OrderStatus.listo);
+      expect(orderById(id).isWaitingForCourier, isTrue);
+
+      // Al reactivarlo, se le asigna el pedido en cola.
+      await state.partners.reactivate('r1');
+      await fogon.loadOrders();
+      expect(orderById(id).courierName, 'Carlos Demo');
     });
 
     test('se puede cancelar antes de que lo recojan, no después', () async {

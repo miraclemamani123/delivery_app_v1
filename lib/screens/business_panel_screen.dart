@@ -1,6 +1,7 @@
 // lib/screens/business_panel_screen.dart
 
 import 'package:flutter/material.dart';
+import '../core/constants/app_limits.dart';
 import '../core/theme/app_theme.dart';
 import '../models/business_panel.dart';
 import '../models/order.dart';
@@ -52,7 +53,7 @@ enum _Stage {
 
   List<Order> ordersOf(BusinessPanel panel) => switch (this) {
         _Stage.porPreparar => panel.ordersWith(OrderStatus.enPreparacion),
-        _Stage.esperandoRepartidor => panel.ordersWith(OrderStatus.listo),
+        _Stage.esperandoRepartidor => panel.readyOrders(),
         _Stage.enCamino => panel.ordersWith(OrderStatus.enCamino),
         _Stage.terminados => panel.finishedOrders,
       };
@@ -273,6 +274,28 @@ class _SummarySection extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 16),
+            // Pedidos que esperan repartidor demasiado tiempo (cola).
+            if (panel.ordersWaitingTooLong().isNotEmpty) ...[
+              Card(
+                margin: EdgeInsets.zero,
+                color: theme.colorScheme.errorContainer,
+                child: ListTile(
+                  leading: Icon(Icons.hourglass_bottom, color: theme.colorScheme.error),
+                  title: Text(
+                    panel.ordersWaitingTooLong().length == 1
+                        ? '1 pedido lleva más de ${AppLimits.maxQueueWaitMinutes} min esperando repartidor'
+                        : '${panel.ordersWaitingTooLong().length} pedidos llevan más de '
+                            '${AppLimits.maxQueueWaitMinutes} min esperando repartidor',
+                  ),
+                  subtitle: const Text('Todos los repartidores están ocupados. Puedes esperar o cancelarlo.'),
+                  trailing: TextButton(
+                    onPressed: () => onOpenOrders(_Stage.esperandoRepartidor),
+                    child: const Text('Ver'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             // Qué atender primero.
             Card(
               margin: EdgeInsets.zero,
@@ -496,6 +519,13 @@ class _ReceivedOrderCard extends StatelessWidget {
                     ? order.paymentMethod!.label
                     : '${order.paymentMethod!.label} · vuelto S/ ${order.changeDue!.toStringAsFixed(2)}',
               ),
+            if (order.isWaitingForCourier)
+              _Detail(
+                icon: Icons.hourglass_top,
+                text: 'Buscando repartidor: todos están ocupados (espera hace '
+                    '${order.minutesWaiting(DateTime.now())} min). Se asigna solo al primero que se libere.',
+                color: order.waitedTooLong(DateTime.now()) ? theme.colorScheme.error : null,
+              ),
             if (order.courierName != null)
               _Detail(
                 icon: Icons.delivery_dining,
@@ -576,7 +606,10 @@ class _ReceivedOrderCard extends StatelessWidget {
       message = error;
     } else if (next == OrderStatus.listo) {
       final courier = panel.orders.firstWhere((o) => o.id == order.id).courierName;
-      message = 'Pedido ${order.id} listo. $courier pasará a recogerlo.';
+      message = courier == null
+          ? 'Pedido ${order.id} listo. Todos los repartidores están ocupados: '
+              'se asignará al primero que se libere.'
+          : 'Pedido ${order.id} listo. $courier pasará a recogerlo.';
     } else {
       message = 'Pedido ${order.id}: ${next.label.toLowerCase()}.';
     }
@@ -588,8 +621,9 @@ class _ReceivedOrderCard extends StatelessWidget {
 class _Detail extends StatelessWidget {
   final IconData icon;
   final String text;
+  final Color? color; // para resaltar (por ejemplo, una espera larga)
 
-  const _Detail({required this.icon, required this.text});
+  const _Detail({required this.icon, required this.text, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -599,9 +633,9 @@ class _Detail extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: theme.colorScheme.primary),
+          Icon(icon, size: 16, color: color ?? theme.colorScheme.primary),
           const SizedBox(width: 6),
-          Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: color))),
         ],
       ),
     );

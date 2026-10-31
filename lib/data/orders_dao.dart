@@ -2,6 +2,7 @@
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../core/constants/app_limits.dart';
 import '../models/cart_item.dart';
 import '../models/geo_point.dart';
 import '../models/order.dart';
@@ -90,32 +91,85 @@ class OrdersDao {
       _orders('o.business_id = $_ownBusiness', [ownerEmail]);
 
   /// Cambia el estado de un pedido del negocio del dueño. Al marcarlo
-  /// "listo" se asigna automáticamente el repartidor aprobado con menos
-  /// pedidos pendientes (listos o en camino); si empatan, el más antiguo.
+  /// "listo" entra a la cola y se asigna solo si hay un repartidor con cupo
+  /// (ver [assignWaitingOrders]); si no, espera al primero que se libere.
   /// Devuelve null, o un mensaje si no se pudo. Los triggers revisan que el
   /// cambio esté permitido (si no, lanza DatabaseException).
   Future<String?> changeStatus(String ownerEmail, String orderId, OrderStatus status) {
     final id = DbIds.parse(orderId, 'QX-');
     return _db.transaction((txn) async {
-      final values = <String, Object?>{'status': orderStatusToDb(status)};
-      if (status == OrderStatus.listo) {
-        final couriers = await txn.rawQuery(
-          "SELECT r.id FROM couriers r WHERE r.status = 'aprobado' "
-          'ORDER BY (SELECT COUNT(*) FROM orders o WHERE o.courier_id = r.id '
-          "AND o.status IN ('listo', 'en_camino')), r.id "
-          'LIMIT 1',
-        );
-        if (couriers.isEmpty) return 'No hay repartidores disponibles por ahora';
-        values['courier_id'] = couriers.single['id'];
-      }
       final updated = await txn.update(
         'orders',
-        values,
+        {'status': orderStatusToDb(status)},
         where: 'id = ? AND business_id = $_ownBusiness',
         whereArgs: [id, ownerEmail],
       );
-      return updated == 1 ? null : 'No se encontró el pedido';
+      if (updated != 1) return 'No se encontró el pedido';
+      if (status == OrderStatus.listo) await assignWaitingOrders(txn);
+      return null;
     });
+  }
+
+  // ---------- Cola de repartidores ----------
+
+  /// Hora en que el pedido [orderId] (una columna o un alias) quedó listo.
+  static String _readyAt(String orderId) => '(SELECT MAX(h.changed_at) FROM order_status_history h '
+      "WHERE h.order_id = $orderId AND h.status = 'listo')";
+
+  /// Pedidos listos o en camino del repartidor r (su carga actual).
+  static const String _activeOrders = '(SELECT COUNT(*) FROM orders a '
+      "WHERE a.courier_id = r.id AND a.status IN ('listo', 'en_camino'))";
+
+  /// Asigna los pedidos en cola (listos sin repartidor), del que lleva más
+  /// tiempo esperando al más nuevo. A cada uno le toca el repartidor
+  /// aprobado y disponible con menos pedidos, si le queda cupo
+  /// (AppLimits.maxActiveOrdersPerCourier); si empatan, el más antiguo.
+  /// Se llama dentro de la transacción que crea un pedido listo o libera cupo
+  /// (entregar, ponerse disponible, aprobar o reactivar a un repartidor).
+  static Future<void> assignWaitingOrders(DatabaseExecutor txn) async {
+    while (true) {
+      final waiting = await txn.rawQuery(
+        "SELECT o.id FROM orders o WHERE o.status = 'listo' AND o.courier_id IS NULL "
+        'ORDER BY ${_readyAt('o.id')}, o.id LIMIT 1',
+      );
+      if (waiting.isEmpty) return;
+      final couriers = await txn.rawQuery(
+        "SELECT r.id FROM couriers r WHERE r.status = 'aprobado' AND r.available = 1 "
+        'AND $_activeOrders < ? ORDER BY $_activeOrders, r.id LIMIT 1',
+        [AppLimits.maxActiveOrdersPerCourier],
+      );
+      if (couriers.isEmpty) return;
+      await txn.update(
+        'orders',
+        {'courier_id': couriers.single['id']},
+        where: 'id = ?',
+        whereArgs: [waiting.single['id']],
+      );
+    }
+  }
+
+  /// Cuántos pedidos más se pueden repartir ahora (se revisa antes de pagar).
+  Future<DeliveryCapacity> deliveryCapacity() async {
+    final row = (await _db.rawQuery(
+      "SELECT (SELECT COUNT(*) FROM couriers WHERE status = 'aprobado' AND available = 1) AS couriers, "
+      "(SELECT COUNT(*) FROM orders WHERE status = 'en_preparacion' "
+      "OR (status = 'listo' AND courier_id IS NULL)) AS pending",
+    )).first;
+    return DeliveryCapacity(availableCouriers: row['couriers'] as int, pendingOrders: row['pending'] as int);
+  }
+
+  /// El cliente cancela un pedido suyo que lleva AppLimits.maxQueueWaitMinutes
+  /// minutos o más esperando repartidor. Si lo pagó con Yape/Plin o tarjeta,
+  /// el trigger registra su reembolso. Devuelve null, o un mensaje.
+  Future<String?> cancelWaitingOrder(String customerEmail, String orderId) async {
+    final updated = await _db.rawUpdate(
+      "UPDATE orders SET status = 'cancelado' "
+      "WHERE id = ? AND status = 'listo' AND courier_id IS NULL "
+      'AND customer_user_id = (SELECT id FROM users WHERE email = ?) '
+      "AND ${_readyAt('orders.id')} <= datetime('now', 'localtime', ?)",
+      [DbIds.parse(orderId, 'QX-'), customerEmail, '-${AppLimits.maxQueueWaitMinutes} minutes'],
+    );
+    return updated == 1 ? null : 'Este pedido ya no se puede cancelar';
   }
 
   static const String _ownCourier = '(SELECT id FROM couriers WHERE user_id = '
@@ -128,24 +182,30 @@ class OrdersDao {
   /// El repartidor recogió en el negocio un pedido suyo que estaba listo:
   /// pasa a "en camino". Devuelve null, o un mensaje si no se pudo.
   Future<String?> markPickedUp(String courierEmail, String orderId) async {
-    final updated = await _courierUpdate(courierEmail, orderId, from: OrderStatus.listo, to: OrderStatus.enCamino);
+    final updated =
+        await _courierUpdate(_db, courierEmail, orderId, from: OrderStatus.listo, to: OrderStatus.enCamino);
     return updated ? null : 'Este pedido ya no está esperando que lo recojas';
   }
 
   /// El repartidor marca como entregado un pedido suyo que está en camino.
+  /// Con el cupo que deja, recibe el siguiente pedido de la cola.
   /// Devuelve null, o un mensaje si no se pudo.
-  Future<String?> markDelivered(String courierEmail, String orderId) async {
-    final updated = await _courierUpdate(courierEmail, orderId, from: OrderStatus.enCamino, to: OrderStatus.entregado);
-    return updated ? null : 'Este pedido ya no está en camino contigo';
-  }
+  Future<String?> markDelivered(String courierEmail, String orderId) => _db.transaction((txn) async {
+        final updated =
+            await _courierUpdate(txn, courierEmail, orderId, from: OrderStatus.enCamino, to: OrderStatus.entregado);
+        if (!updated) return 'Este pedido ya no está en camino contigo';
+        await assignWaitingOrders(txn);
+        return null;
+      });
 
   Future<bool> _courierUpdate(
+    DatabaseExecutor db,
     String courierEmail,
     String orderId, {
     required OrderStatus from,
     required OrderStatus to,
   }) async {
-    final updated = await _db.update(
+    final updated = await db.update(
       'orders',
       {'status': orderStatusToDb(to)},
       where: 'id = ? AND status = ? AND courier_id = $_ownCourier',
@@ -156,11 +216,12 @@ class OrdersDao {
 
   Future<List<Order>> _orders(String where, List<Object?> args) async {
     final rows = await _db.rawQuery('''
-      SELECT o.*, p.method, p.cash_given_cents, p.change_cents,
+      SELECT o.*, p.method, p.cash_given_cents, p.change_cents, f.amount_cents AS refund_cents,
              cu.name AS customer_name, ru.name AS courier_name, b.address AS business_address,
              b.latitude AS business_latitude, b.longitude AS business_longitude
       FROM orders o
       LEFT JOIN payments p ON p.order_id = o.id
+      LEFT JOIN refunds f ON f.order_id = o.id
       JOIN businesses b ON b.id = o.business_id
       JOIN users cu ON cu.id = o.customer_user_id
       LEFT JOIN couriers r ON r.id = o.courier_id
@@ -213,6 +274,7 @@ class OrdersDao {
           ),
           cashGiven: row['cash_given_cents'] == null ? null : DbFormat.fromCents(row['cash_given_cents'] as int),
           changeDue: row['change_cents'] == null ? null : DbFormat.fromCents(row['change_cents'] as int),
+          refundAmount: row['refund_cents'] == null ? null : DbFormat.fromCents(row['refund_cents'] as int),
           customerName: row['customer_name'] as String?,
           courierName: row['courier_name'] as String?,
           businessAddress: row['business_address'] as String?,
