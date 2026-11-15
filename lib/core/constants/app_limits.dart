@@ -20,4 +20,8 @@ class AppLimits {
   /// Minutos que un pedido listo puede esperar repartidor antes de que el
   /// negocio lo vea en rojo y el cliente pueda cancelarlo con reembolso.
   static const int maxQueueWaitMinutes = 15;
+
+  /// Batería (en %) por debajo de la cual se avisa al repartidor al ponerse
+  /// "Disponible". Solo es un aviso: no le impide trabajar.
+  static const int lowBatteryPercent = 20;
 }

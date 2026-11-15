@@ -10,6 +10,7 @@ import '../models/delivery_simulation.dart';
 import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/user.dart';
+import '../services/battery_service.dart';
 import '../widgets/account_menu_button.dart';
 import '../widgets/app_map.dart';
 import '../widgets/app_state_scope.dart';
@@ -154,34 +155,63 @@ class _CourierPanelViewState extends State<_CourierPanelView> {
 
 /// Botón "Disponible": solo los repartidores disponibles reciben pedidos
 /// nuevos (como máximo AppLimits.maxActiveOrdersPerCourier a la vez).
-class _AvailabilityBar extends StatelessWidget {
+/// Debajo, el nivel de batería del celular (solo donde el sistema lo informa).
+class _AvailabilityBar extends StatefulWidget {
   final CourierPanel panel;
 
   const _AvailabilityBar({required this.panel});
 
   @override
+  State<_AvailabilityBar> createState() => _AvailabilityBarState();
+}
+
+class _AvailabilityBarState extends State<_AvailabilityBar> {
+  /// null: la plataforma no informa la batería (escritorio, pruebas) y no se muestra.
+  int? _battery;
+
+  @override
+  void initState() {
+    super.initState();
+    _readBattery();
+  }
+
+  Future<int?> _readBattery() async {
+    final level = await BatteryService.batteryLevel();
+    if (mounted) setState(() => _battery = level);
+    return level;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final panel = widget.panel;
     final available = panel.isAvailable;
     final carrying = panel.toPickUp.length + panel.activeDeliveries.length;
+    final battery = _battery;
 
     return Material(
       color: available ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerHighest,
       child: ResponsiveCenter(
         maxWidth: 720,
-        child: SwitchListTile(
-          value: available,
-          onChanged: (value) => _change(context, value),
-          secondary: Icon(available ? Icons.toggle_on : Icons.do_not_disturb_on_outlined),
-          title: Text(
-            available ? 'Disponible' : 'No disponible',
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          subtitle: Text(
-            available
-                ? 'Recibes pedidos nuevos. Llevas $carrying de ${AppLimits.maxActiveOrdersPerCourier} a la vez.'
-                : 'No recibes pedidos nuevos. Termina los que ya tienes.',
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SwitchListTile(
+              value: available,
+              onChanged: (value) => _change(context, value),
+              secondary: Icon(available ? Icons.toggle_on : Icons.do_not_disturb_on_outlined),
+              title: Text(
+                available ? 'Disponible' : 'No disponible',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                available
+                    ? 'Recibes pedidos nuevos. Llevas $carrying de ${AppLimits.maxActiveOrdersPerCourier} a la vez.'
+                    : 'No recibes pedidos nuevos. Termina los que ya tienes.',
+              ),
+            ),
+            if (battery != null) _BatteryRow(level: battery),
+          ],
         ),
       ),
     );
@@ -189,14 +219,61 @@ class _AvailabilityBar extends StatelessWidget {
 
   Future<void> _change(BuildContext context, bool available) async {
     final messenger = ScaffoldMessenger.of(context);
-    final error = await panel.setAvailable(available);
+    final error = await widget.panel.setAvailable(available);
+    // Al ponerse disponible se vuelve a leer la batería: si está baja, se
+    // avisa (sin impedirle trabajar).
+    final battery = available && error == null ? await _readBattery() : null;
+    final lowBattery = battery != null && battery < AppLimits.lowBatteryPercent;
+
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
+      duration: Duration(seconds: lowBattery ? 6 : 4),
       content: Text(error ??
           (available
-              ? 'Estás disponible: te llegarán los pedidos que esperan repartidor.'
+              ? lowBattery
+                  ? 'Estás disponible, pero tu batería está en $battery %. '
+                      'Carga el celular para no quedarte sin batería a mitad de una entrega.'
+                  : 'Estás disponible: te llegarán los pedidos que esperan repartidor.'
               : 'Ya no recibirás pedidos nuevos.')),
     ));
+  }
+}
+
+/// "Batería: 54 %", en naranja si está por debajo de AppLimits.lowBatteryPercent.
+class _BatteryRow extends StatelessWidget {
+  final int level;
+
+  const _BatteryRow({required this.level});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final low = level < AppLimits.lowBatteryPercent;
+    final color = low ? AppColors.secondaryText : theme.colorScheme.onSurfaceVariant;
+    final icon = low
+        ? Icons.battery_alert
+        : level >= 90
+            ? Icons.battery_full
+            : Icons.battery_std;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              low ? 'Batería: $level % · baja, carga tu celular' : 'Batería: $level %',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: color,
+                fontWeight: low ? FontWeight.bold : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
