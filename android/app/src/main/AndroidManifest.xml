@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Calles del mapa (OpenStreetMap). En debug/profile ya venía; sin esto
+         el APK final no descarga el mapa. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Fase 6: ubicación solo mientras la app está abierta (sin segundo plano). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="app_delivey"
         android:name="${applicationName}"

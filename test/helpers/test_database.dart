@@ -6,12 +6,17 @@
 
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:app_delivey/core/utils/password_hasher.dart';
 import 'package:app_delivey/data/app_database.dart';
 import 'package:app_delivey/models/app_state.dart';
+import 'package:app_delivey/services/battery_service.dart';
+import 'package:app_delivey/services/location_service.dart';
 import 'package:app_delivey/widgets/app_map.dart';
+
+import 'fake_location_backend.dart';
 
 const PasswordHasher testHasher = PasswordHasher(iterations: 1, useIsolate: false);
 
@@ -22,6 +27,14 @@ Future<AppDatabase> openTestDatabase({String path = inMemoryDatabasePath}) {
   sqfliteFfiInit();
   // Las pruebas no usan internet: el mapa se dibuja sin calles.
   AppMap.useOnlineTiles = false;
+  // Ni GPS: como en escritorio (el geolocator real nunca respondería aquí).
+  // Las pruebas que lo necesitan ponen su FakeLocationBackend después.
+  LocationService.backend = FakeLocationBackend(isSupportedPlatform: false);
+  // Ni batería: el canal responde "no implementado" (en las pruebas de
+  // widgets, un canal sin respuesta simulada se quedaría esperando).
+  TestWidgetsFlutterBinding.ensureInitialized()
+      .defaultBinaryMessenger
+      .setMockMethodCallHandler(BatteryService.channel, (_) async => null);
   return AppDatabase.open(
     path: path,
     factory: databaseFactoryFfiNoIsolate,

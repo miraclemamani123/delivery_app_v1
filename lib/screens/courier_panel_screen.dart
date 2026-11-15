@@ -11,6 +11,7 @@ import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/user.dart';
 import '../services/battery_service.dart';
+import '../services/location_service.dart';
 import '../widgets/account_menu_button.dart';
 import '../widgets/app_map.dart';
 import '../widgets/app_state_scope.dart';
@@ -219,6 +220,13 @@ class _AvailabilityBarState extends State<_AvailabilityBar> {
 
   Future<void> _change(BuildContext context, bool available) async {
     final messenger = ScaffoldMessenger.of(context);
+    // El permiso de ubicación se pide aquí (no al abrir la app). Sin
+    // permiso igual se pone disponible y el cliente ve la posición estimada.
+    final location = available
+        ? await LocationService.ensurePermission(context, purpose: 'que el cliente vea por dónde va su pedido')
+        : LocationAccess.unsupported;
+    final locationNote = LocationService.message(location);
+
     final error = await widget.panel.setAvailable(available);
     // Al ponerse disponible se vuelve a leer la batería: si está baja, se
     // avisa (sin impedirle trabajar).
@@ -234,7 +242,10 @@ class _AvailabilityBarState extends State<_AvailabilityBar> {
                   ? 'Estás disponible, pero tu batería está en $battery %. '
                       'Carga el celular para no quedarte sin batería a mitad de una entrega.'
                   : 'Estás disponible: te llegarán los pedidos que esperan repartidor.'
-              : 'Ya no recibirás pedidos nuevos.')),
+              : 'Ya no recibirás pedidos nuevos.') +
+          (error == null && locationNote != null
+              ? ' $locationNote El cliente verá una posición estimada.'
+              : '')),
     ));
   }
 }
