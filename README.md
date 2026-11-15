@@ -47,9 +47,10 @@ repartidor con `carlos@quillaexpress.test` (los dos con clave `demo123`).
   casa del cliente y el recorrido.
 - Las calles vienen de **OpenStreetMap** y **necesitan internet**. Sin
   conexión, el mapa muestra igual los puntos y el recorrido, sobre fondo liso.
-- Las ubicaciones de ejemplo son aproximadas (centro de Quillabamba). La
-  **posición del repartidor es simulada** (no hay GPS): avanza del negocio al
-  cliente a 15 km/h desde que lo recoge, en línea recta.
+- Las ubicaciones de ejemplo son aproximadas (centro de Quillabamba). Si el
+  repartidor comparte su GPS, el cliente lo ve en **tiempo real**; si no, ve
+  una **posición estimada**: avanza del negocio al cliente a 15 km/h desde que
+  lo recoge, en línea recta (ver "Capacidades nativas").
 
 ## Repartidores y cola de pedidos
 
@@ -68,6 +69,87 @@ repartidor con `carlos@quillaexpress.test` (los dos con clave `demo123`).
 Para probarlo con los datos de ejemplo: Carlos ya lleva un pedido en camino,
 así que con el Usuario Demo haz dos pedidos al Fogón y márcalos "listo"
 desde `fogon@`: el segundo queda en cola hasta que Carlos entregue uno.
+
+## Capacidades nativas
+
+QuillaExpress usa hardware real del celular. Todo es **opcional**: en Windows,
+Linux, en las pruebas o en un celular sin GPS, cámara o huella, la función se
+oculta o se usa el comportamiento anterior, y la app nunca se cierra.
+
+| Función | Cómo se hace | Paquete |
+|---|---|---|
+| Batería del repartidor | Canal nativo propio `quillaexpress/bateria` (Kotlin, `BatteryManager`) | ninguno |
+| Permiso de ubicación | Se pide en tiempo de ejecución, con explicación previa | `geolocator` |
+| "Usar mi ubicación actual" | GPS en el pago | `geolocator` |
+| Seguimiento en tiempo real | GPS del repartidor guardado en el pedido | `geolocator` |
+| Foto de evidencia de entrega | Cámara, con ubicación y hora | `image_picker` |
+| Confirmar el pago | Huella, rostro o PIN del celular | `local_auth` |
+
+La ubicación solo se usa con la app abierta (no hay ubicación en segundo
+plano).
+
+### Cómo probar cada función en Android
+
+Instala la app en un celular Android con `flutter run` (o el APK de
+`flutter build apk`). En el emulador, la ubicación se cambia en
+**Extended controls → Location** y la huella en **Extended controls →
+Fingerprint** (antes registra una huella en Ajustes → Seguridad).
+
+1. **Batería.** Entra como repartidor (`carlos@quillaexpress.test` /
+   `demo123`). Debajo de "Disponible" aparece **"Batería: N %"**. Con menos
+   del 20 % (en el emulador: Extended controls → Battery), al ponerte
+   "Disponible" aparece un aviso, pero igual quedas disponible.
+2. **Permiso de ubicación.** Como repartidor, apaga y prende **"Disponible"**.
+   - Con el GPS del celular apagado: ofrece **"Abrir ajustes"** de ubicación.
+   - Primera vez: la app explica para qué la usa y después el sistema pide el
+     permiso.
+   - Si elegiste "No permitir" dos veces (bloqueado): ofrece abrir los
+     ajustes de la app.
+   - Si diste solo la **ubicación aproximada**: avisa que se necesita la
+     precisa.
+   - Sin permiso, el repartidor igual trabaja y el cliente ve la posición
+     estimada.
+3. **"Usar mi ubicación actual".** Como cliente (`demo@quillaexpress.test` /
+   `demo123`), agrega productos y ve al pago. Debajo de "Toca el mapa…" toca
+   **"Usar mi ubicación actual"**: el marcador va a tu posición. Tocar el mapa
+   sigue funcionando.
+4. **Seguimiento en tiempo real (en el mismo celular).**
+   1. Como cliente, haz un pedido al Fogón. Cierra sesión.
+   2. Como negocio (`fogon@quillaexpress.test` / `demo123`), márcalo **"Pedido
+      listo"**. Cierra sesión.
+   3. Como repartidor (`carlos@`), con permiso de ubicación, toca **"Marcar
+      recogido"**. En la tarjeta aparece **"Compartiendo tu ubicación
+      (GPS)"**. Muévete (o cambia la ubicación del emulador) más de 10 m.
+   4. Cierra sesión y entra como cliente: **Mis Pedidos → "Seguir mi
+      pedido"** dice **"Ubicación en tiempo real (GPS)"**. Si pasaron más de 2
+      minutos desde la última posición, dice **"Posición estimada"**.
+5. **Foto de evidencia.** Como repartidor, en "En camino" toca **"Marcar
+   entregado"** y confirma: se abre la cámara. Toma la foto y el pedido queda
+   entregado con foto, hora y (si hay permiso) ubicación. Si cierras la
+   cámara sin foto, **no** se marca entregado. Después, como cliente, en **Mis
+   Pedidos** toca **"Ver evidencia de entrega"**.
+   - En Windows o Linux no hay cámara: puedes elegir una imagen desde un
+     archivo o entregar sin foto.
+6. **Huella al pagar.** Con una huella registrada en el celular, como
+   cliente toca **"Confirmar y pagar"**: el sistema pide la huella (o el PIN,
+   como respaldo) para **"Confirma el pago de S/ X"**. Si cancelas o fallas,
+   no se paga y la app dice por qué (sin huellas registradas, demasiados
+   intentos, etc.). Sin huella registrada, el pago sigue como siempre.
+
+### Detalles técnicos
+
+- `MainActivity` hereda de `FlutterFragmentActivity` (lo pide `local_auth`)
+  y ahí también vive el canal de batería.
+- Permisos de Android: `INTERNET`, `ACCESS_FINE_LOCATION`,
+  `ACCESS_COARSE_LOCATION` y `USE_BIOMETRIC`. No se declara `CAMERA`:
+  `image_picker` abre la cámara del sistema.
+- iOS (`Info.plist`): `NSLocationWhenInUseUsageDescription`,
+  `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` y
+  `NSFaceIDUsageDescription`. No se probó en iOS (se necesita una Mac).
+- Las fotos se guardan en `<documentos>/QuillaExpress/evidencias/`; la base
+  guarda la ruta relativa. "Restablecer datos de ejemplo" las borra.
+- Las pruebas usan GPS, cámara y huella falsos (`test/helpers/`), así que no
+  necesitan hardware.
 
 ## Base de datos
 
@@ -93,7 +175,7 @@ La primera vez que se abre la app se crean las tablas y se cargan los datos de
 ejemplo de `lib/data/mock_data.dart`. Las veces siguientes se usan los datos
 guardados.
 
-El esquema va en la **versión 4**. Si el archivo es de una versión anterior, la
+El esquema va en la **versión 5**. Si el archivo es de una versión anterior, la
 app lo actualiza sola al abrirlo, sin perder datos
 ([`assets/db/migrations/`](assets/db/migrations/)).
 
@@ -115,7 +197,7 @@ cargan otra vez los datos de ejemplo, se cierra la sesión y se vacía el carrit
 
 También se puede cerrar la app y borrar el archivo `quillaexpress.db`.
 
-### Tablas (10)
+### Tablas (12)
 
 | Tabla | Para qué existe |
 |---|---|
@@ -128,4 +210,6 @@ También se puede cerrar la app y borrar el archivo `quillaexpress.db`.
 | `orders` | Pedidos, cada uno de un solo negocio. Su id es el número QX-1043... |
 | `order_items` | Detalle del pedido, con nombre y precio copiados del momento de la compra. |
 | `payments` | Pago de cada pedido: método, monto, "paga con" y vuelto. Nunca datos de tarjeta. |
+| `refunds` | Reembolso simulado de un pedido cancelado pagado con Yape/Plin o tarjeta (lo escribe un trigger). |
 | `order_status_history` | Cada cambio de estado del pedido con su hora (lo escriben triggers). |
+| `delivery_evidence` | Evidencia de entrega: foto, ubicación y hora (Fase 6). |
