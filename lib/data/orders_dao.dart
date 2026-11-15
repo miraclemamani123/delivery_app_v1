@@ -1,5 +1,6 @@
 // lib/data/orders_dao.dart
 
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../core/constants/app_limits.dart';
@@ -189,11 +190,22 @@ class OrdersDao {
 
   /// El repartidor marca como entregado un pedido suyo que está en camino.
   /// Con el cupo que deja, recibe el siguiente pedido de la cola.
-  /// Devuelve null, o un mensaje si no se pudo.
-  Future<String?> markDelivered(String courierEmail, String orderId) => _db.transaction((txn) async {
+  /// En la misma transacción guarda la evidencia de entrega si hay foto
+  /// ([photoPath], relativa a AppDatabase.filesDirectory) o ubicación; la
+  /// hora la pone la base. Devuelve null, o un mensaje si no se pudo.
+  Future<String?> markDelivered(String courierEmail, String orderId, {String? photoPath, GeoPoint? location}) =>
+      _db.transaction((txn) async {
         final updated =
             await _courierUpdate(txn, courierEmail, orderId, from: OrderStatus.enCamino, to: OrderStatus.entregado);
         if (!updated) return 'Este pedido ya no está en camino contigo';
+        if (photoPath != null || location != null) {
+          await txn.insert('delivery_evidence', {
+            'order_id': DbIds.parse(orderId, 'QX-'),
+            'photo_path': photoPath,
+            'latitude': location?.latitude,
+            'longitude': location?.longitude,
+          });
+        }
         await assignWaitingOrders(txn);
         return null;
       });
@@ -228,10 +240,13 @@ class OrdersDao {
     final rows = await _db.rawQuery('''
       SELECT o.*, p.method, p.cash_given_cents, p.change_cents, f.amount_cents AS refund_cents,
              cu.name AS customer_name, ru.name AS courier_name, b.address AS business_address,
-             b.latitude AS business_latitude, b.longitude AS business_longitude
+             b.latitude AS business_latitude, b.longitude AS business_longitude,
+             e.order_id AS evidence_order_id, e.photo_path AS evidence_photo_path,
+             e.latitude AS evidence_latitude, e.longitude AS evidence_longitude, e.taken_at AS evidence_taken_at
       FROM orders o
       LEFT JOIN payments p ON p.order_id = o.id
       LEFT JOIN refunds f ON f.order_id = o.id
+      LEFT JOIN delivery_evidence e ON e.order_id = o.id
       JOIN businesses b ON b.id = o.business_id
       JOIN users cu ON cu.id = o.customer_user_id
       LEFT JOIN couriers r ON r.id = o.courier_id
@@ -293,6 +308,15 @@ class OrdersDao {
           courierLocation: DbFormat.point(row['courier_latitude'], row['courier_longitude']),
           courierLocationAt:
               row['courier_location_at'] == null ? null : DateTime.parse(row['courier_location_at'] as String),
+          deliveryEvidence: row['evidence_order_id'] == null
+              ? null
+              : (
+                  photoPath: row['evidence_photo_path'] == null
+                      ? null
+                      : p.join(database.filesDirectory, row['evidence_photo_path'] as String),
+                  location: DbFormat.point(row['evidence_latitude'], row['evidence_longitude']),
+                  takenAt: DateTime.parse(row['evidence_taken_at'] as String),
+                ),
           history: historyByOrder[row['id']] ?? const [],
         ),
     ];

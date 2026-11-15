@@ -1,6 +1,7 @@
 // lib/screens/courier_panel_screen.dart
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import '../core/constants/app_limits.dart';
@@ -11,6 +12,7 @@ import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/user.dart';
 import '../services/battery_service.dart';
+import '../services/delivery_photo_service.dart';
 import '../services/location_service.dart';
 import '../widgets/account_menu_button.dart';
 import '../widgets/app_map.dart';
@@ -474,11 +476,96 @@ class _DeliveryCard extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    final error = await panel.markDelivered(order);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Pedido ${order.id} entregado. ¡Buen trabajo!')));
+    void say(String text) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(content: Text(text)));
+    }
+
+    // 1. Foto de evidencia: con la cámara; donde no hay (o falla), elegir un
+    //    archivo o entregar sin foto. Si cancela, NO se marca entregado.
+    String? source;
+    var cameraFailed = false;
+    if (DeliveryPhotoService.hasCamera) {
+      final photo = await DeliveryPhotoService.takePhoto();
+      switch (photo.status) {
+        case PhotoStatus.taken:
+          source = photo.path;
+        case PhotoStatus.cancelled:
+          say('No se marcó como entregado: falta la foto de evidencia. '
+              'Toca "Marcar entregado" otra vez para tomarla.');
+          return;
+        case PhotoStatus.failed:
+          cameraFailed = true;
+      }
+    }
+    if (source == null) {
+      if (!context.mounted) return;
+      final choice = await _askNoCamera(context, cameraFailed: cameraFailed);
+      if (choice == null) {
+        say('No se marcó como entregado.');
+        return;
+      }
+      if (choice == _NoCameraChoice.pickFile) {
+        final file = await DeliveryPhotoService.pickImageFile();
+        if (file.status != PhotoStatus.taken) {
+          say(file.status == PhotoStatus.cancelled
+              ? 'No se marcó como entregado: no elegiste una imagen.'
+              : 'No se pudo abrir el selector de imágenes. No se marcó como entregado.');
+          return;
+        }
+        source = file.path;
+      }
+    }
+    if (!context.mounted) return;
+    final database = AppStateScope.read(context).database;
+
+    // 2. Dónde se entregó: solo si ya hay permiso (no se pregunta aquí).
+    final location = await LocationService.hasPermission() ? await LocationService.currentPosition() : null;
+
+    // 3. Copia de la foto en la carpeta de la app y, en una transacción,
+    //    "entregado" + evidencia. Si algo falla, se borra la copia.
+    String? photoPath;
+    if (source != null) {
+      try {
+        photoPath = await DeliveryPhotoService.saveCopy(database, source, order.id);
+      } on FileSystemException {
+        say('No se pudo guardar la foto. No se marcó como entregado; inténtalo otra vez.');
+        return;
+      }
+    }
+    final error = await panel.markDelivered(order, photoPath: photoPath, location: location);
+    if (error != null && photoPath != null) await DeliveryPhotoService.deleteCopy(database, photoPath);
+
+    say(error ??
+        'Pedido ${order.id} entregado${photoPath != null ? ' con foto de evidencia' : ' sin foto'}'
+            '${location != null ? ' y ubicación' : ''}. ¡Buen trabajo!');
   }
+
+  /// Sin cámara (Windows, Linux) o si la cámara falló: elegir una imagen
+  /// desde un archivo o entregar sin foto. null = cancelar.
+  static Future<_NoCameraChoice?> _askNoCamera(BuildContext context, {required bool cameraFailed}) =>
+      showDialog<_NoCameraChoice>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.no_photography_outlined),
+          title: Text(cameraFailed ? 'No se pudo abrir la cámara' : 'Este equipo no tiene cámara'),
+          content: const Text('Puedes elegir una foto de la entrega desde un archivo o entregar sin foto.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, _NoCameraChoice.withoutPhoto),
+              child: const Text('Entregar sin foto'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, _NoCameraChoice.pickFile),
+              child: const Text('Elegir imagen'),
+            ),
+          ],
+        ),
+      );
 }
+
+enum _NoCameraChoice { pickFile, withoutPhoto }
 
 class _Step extends StatelessWidget {
   final IconData icon;

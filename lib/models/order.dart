@@ -35,6 +35,11 @@ enum PaymentMethod {
 /// Un cambio de estado del pedido y su hora ('2026-10-03 12:15:00').
 typedef OrderStatusChange = ({OrderStatus status, String changedAt});
 
+/// Evidencia de entrega (tabla delivery_evidence): foto que tomó el
+/// repartidor ([photoPath], ruta completa del archivo, o null si entregó sin
+/// foto), dónde ([location], null sin GPS) y cuándo ([takenAt]).
+typedef DeliveryEvidence = ({String? photoPath, GeoPoint? location, DateTime takenAt});
+
 /// Un pedido, guardado en las tablas orders, order_items y payments.
 /// Nunca guarda datos de tarjeta.
 class Order {
@@ -66,6 +71,9 @@ class Order {
   // (esquema v5). null si no tiene GPS, no dio permiso o el pedido es antiguo.
   final GeoPoint? courierLocation;
   final DateTime? courierLocationAt;
+
+  /// Solo en pedidos entregados con foto o ubicación (esquema v5).
+  final DeliveryEvidence? deliveryEvidence;
 
   /// Historial de estados, del más antiguo al más reciente (tabla
   /// order_status_history), para la línea de tiempo.
@@ -122,6 +130,7 @@ class Order {
         deliveryLocation: deliveryLocation,
         courierLocation: location,
         courierLocationAt: at,
+        deliveryEvidence: deliveryEvidence,
         history: history,
       );
 
@@ -145,6 +154,7 @@ class Order {
     this.deliveryLocation,
     this.courierLocation,
     this.courierLocationAt,
+    this.deliveryEvidence,
     this.history = const [],
   });
 }

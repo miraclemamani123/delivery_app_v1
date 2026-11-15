@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/order.dart';
+import '../widgets/delivery_evidence_view.dart';
 import '../widgets/order_timeline.dart';
 import '../widgets/responsive_center.dart';
 import '../widgets/session_scope.dart';
@@ -121,6 +122,18 @@ class _OrderCard extends StatelessWidget {
                 ),
               ),
             ),
+            // Entregado: la foto, la hora y el lugar que registró el repartidor.
+            if (order.status == OrderStatus.entregado && order.deliveryEvidence != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => DeliveryEvidenceView.show(context, order),
+                  icon: Icon(
+                    order.deliveryEvidence!.photoPath != null ? Icons.photo_camera_outlined : Icons.verified_outlined,
+                  ),
+                  label: const Text('Ver evidencia de entrega'),
+                ),
+              ),
             // Mientras el pedido está en curso, se puede seguir en el mapa.
             if (order.deliveryLocation != null &&
                 (order.status == OrderStatus.enPreparacion ||

@@ -221,7 +221,11 @@ void main() {
       await tester.tap(find.text('En camino'));
       await tester.pumpAndSettle();
       await confirm(tester, 'Marcar entregado', 'Sí, entregado'); // el más reciente primero
-      expect(find.text('Pedido $id entregado. ¡Buen trabajo!'), findsOneWidget);
+      // Las pruebas no tienen cámara (como en escritorio): se entrega sin foto.
+      expect(find.text('Este equipo no tiene cámara'), findsOneWidget);
+      await tester.tap(find.text('Entregar sin foto'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido $id entregado sin foto. ¡Buen trabajo!'), findsOneWidget);
 
       // Historial: el pago se cuenta en pasado.
       await tester.tap(find.text('Historial'));

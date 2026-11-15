@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>QuillaExpress usa tu ubicación para marcar el punto de entrega y, si eres repartidor, para que el cliente siga su pedido en el mapa.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>QuillaExpress usa la cámara para que el repartidor tome una foto de evidencia al entregar el pedido.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>QuillaExpress te deja elegir una foto de la entrega si no se puede usar la cámara.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

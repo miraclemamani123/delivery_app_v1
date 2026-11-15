@@ -152,10 +152,12 @@ class CourierPanel extends ChangeNotifier {
     return _run(() => _orders.markPickedUp(courierEmail, order.id));
   }
 
+  /// Lo entregó, con su evidencia: [photoPath] (relativa a la carpeta de la
+  /// app, ver DeliveryPhotoService) y [location] del GPS, si hay.
   /// Devuelve null si se marcó, o un mensaje de error.
-  Future<String?> markDelivered(Order order) {
+  Future<String?> markDelivered(Order order, {String? photoPath, GeoPoint? location}) {
     if (order.status != OrderStatus.enCamino) return Future.value('Este pedido ya no está en camino');
-    return _run(() => _orders.markDelivered(courierEmail, order.id));
+    return _run(() => _orders.markDelivered(courierEmail, order.id, photoPath: photoPath, location: location));
   }
 
   Future<String?> _run(Future<String?> Function() change) async {

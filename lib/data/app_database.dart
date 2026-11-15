@@ -40,6 +40,17 @@ class AppDatabase {
 
   AppDatabase._(this.db, this.path, this.hasher, this._schemaSql);
 
+  /// Carpeta (dentro de [filesDirectory]) con las fotos de evidencia de entrega.
+  static const String evidenceFolder = 'evidencias';
+
+  /// Carpeta de la app donde van los archivos que la base menciona por ruta
+  /// relativa (las fotos de evidencia): la misma de la base,
+  /// `<documentos>/QuillaExpress`. Una base en memoria (pruebas) usa una
+  /// carpeta temporal.
+  String get filesDirectory => path == inMemoryDatabasePath
+      ? p.join(Directory.systemTemp.path, 'quillaexpress_test_files')
+      : p.dirname(path);
+
   /// Inicializa SQLite para escritorio (Linux y Windows). Se llama una vez en main().
   static void initDesktop() {
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
@@ -137,6 +148,14 @@ class AppDatabase {
       });
     } finally {
       await db.execute('PRAGMA foreign_keys = ON');
+    }
+    // Las fotos de evidencia eran de pedidos que ya no existen.
+    final evidence = Directory(p.join(filesDirectory, evidenceFolder));
+    try {
+      // Síncrono: es una carpeta pequeña y se usa en una opción oculta.
+      if (evidence.existsSync()) evidence.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Si no se pudieron borrar, solo ocupan espacio: la base ya está limpia.
     }
     await SampleDataLoader(this).load();
   }
