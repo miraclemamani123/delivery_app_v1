@@ -9,6 +9,7 @@ import '../models/cart.dart';
 import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/user.dart';
+import '../services/biometric_service.dart';
 import '../services/location_service.dart';
 import '../widgets/app_map.dart';
 import '../widgets/cart_scope.dart';
@@ -174,6 +175,17 @@ class _CheckoutScreenState extends State<_CheckoutView> {
     if (!mounted) return;
     if (blocked != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(blocked)));
+      return;
+    }
+
+    // Antes de registrar el pago: huella, rostro o PIN del celular (solo si
+    // tiene biometría registrada; si no, el pago sigue como siempre).
+    setState(() => _placing = true);
+    final auth = await BiometricService.confirmPayment(cart.total);
+    if (!mounted) return;
+    setState(() => _placing = false);
+    if (!auth.canPay) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(auth.message!)));
       return;
     }
 

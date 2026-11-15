@@ -13,10 +13,12 @@ import 'package:app_delivey/core/utils/password_hasher.dart';
 import 'package:app_delivey/data/app_database.dart';
 import 'package:app_delivey/models/app_state.dart';
 import 'package:app_delivey/services/battery_service.dart';
+import 'package:app_delivey/services/biometric_service.dart';
 import 'package:app_delivey/services/delivery_photo_service.dart';
 import 'package:app_delivey/services/location_service.dart';
 import 'package:app_delivey/widgets/app_map.dart';
 
+import 'fake_biometric_backend.dart';
 import 'fake_location_backend.dart';
 import 'fake_photo_backend.dart';
 
@@ -34,6 +36,8 @@ Future<AppDatabase> openTestDatabase({String path = inMemoryDatabasePath}) {
   LocationService.backend = FakeLocationBackend(isSupportedPlatform: false);
   // Ni cámara: como en escritorio (sin foto que elegir).
   DeliveryPhotoService.backend = FakePhotoBackend();
+  // Ni huella: el pago sigue el flujo de siempre.
+  BiometricService.backend = FakeBiometricBackend(isSupportedPlatform: false);
   // Ni batería: el canal responde "no implementado" (en las pruebas de
   // widgets, un canal sin respuesta simulada se quedaría esperando).
   TestWidgetsFlutterBinding.ensureInitialized()

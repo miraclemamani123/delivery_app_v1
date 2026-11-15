@@ -5,6 +5,8 @@
     <!-- Fase 6: ubicación solo mientras la app está abierta (sin segundo plano). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Fase 6: huella o rostro para confirmar el pago (local_auth). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application
         android:label="app_delivey"
         android:name="${applicationName}"

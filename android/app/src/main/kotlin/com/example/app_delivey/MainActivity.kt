@@ -2,11 +2,13 @@ package com.example.app_delivey
 
 import android.content.Context
 import android.os.BatteryManager
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity (y no FlutterActivity) porque local_auth muestra el
+// diálogo de huella/rostro con un Fragment. El canal de batería sigue igual.
+class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 

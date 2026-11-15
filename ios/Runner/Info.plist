@@ -30,6 +30,8 @@
 	<string>QuillaExpress usa la cámara para que el repartidor tome una foto de evidencia al entregar el pedido.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>QuillaExpress te deja elegir una foto de la entrega si no se puede usar la cámara.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>QuillaExpress usa Face ID para confirmar tus pagos.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
