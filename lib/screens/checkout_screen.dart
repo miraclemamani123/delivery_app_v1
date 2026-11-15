@@ -9,6 +9,7 @@ import '../models/cart.dart';
 import '../models/geo_point.dart';
 import '../models/order.dart';
 import '../models/user.dart';
+import '../services/location_service.dart';
 import '../widgets/app_map.dart';
 import '../widgets/cart_scope.dart';
 import '../widgets/partner_scope.dart';
@@ -109,6 +110,36 @@ class _CheckoutScreenState extends State<_CheckoutView> {
   // Punto de entrega en el mapa; empieza en el de ejemplo (ficticio).
   GeoPoint _deliveryPoint = MockData.sampleDeliveryLocation;
 
+  // Punto donde centrar el mapa (cambia solo con "Usar mi ubicación actual").
+  GeoPoint? _mapFocus;
+
+  // Mientras se busca la ubicación del GPS.
+  bool _locating = false;
+
+  /// "Usar mi ubicación actual": pide el permiso (si falta) y mueve el
+  /// marcador a la posición del GPS. Si no se puede, el punto queda igual y
+  /// se puede seguir tocando el mapa.
+  Future<void> _useMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final access = await LocationService.ensurePermission(context, purpose: 'marcar dónde entregar tu pedido');
+    final point = access == LocationAccess.granted ? await LocationService.currentPosition() : null;
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (point != null) _deliveryPoint = _mapFocus = point;
+    });
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(point != null
+          ? 'Listo: marcamos tu ubicación actual. Puedes ajustarla tocando el mapa.'
+          : access == LocationAccess.granted
+              ? 'No pudimos obtener tu ubicación. Marca el punto tocando el mapa.'
+              : '${LocationService.message(access) ?? 'No se pudo usar la ubicación.'} Marca el punto tocando el mapa.'),
+    ));
+  }
+
   void _clearCardFields() {
     _cardNumberController.clear();
     _cardExpiryController.clear();
@@ -206,6 +237,10 @@ class _CheckoutScreenState extends State<_CheckoutView> {
                   businessPoint: cart.business?.location ?? GeoPoints.quillabamba,
                   businessName: cart.business?.name ?? 'Negocio',
                   onDeliveryPointChanged: (point) => setState(() => _deliveryPoint = point),
+                  mapFocus: _mapFocus,
+                  // Solo donde hay GPS (Android/iOS); en escritorio se toca el mapa.
+                  onUseMyLocation: LocationService.backend.isSupportedPlatform ? _useMyLocation : null,
+                  locating: _locating,
                 );
                 final payment = _buildPaymentSection(cart);
                 final summary = _OrderSummary(cart: cart);
@@ -473,6 +508,11 @@ class _AddressSection extends StatelessWidget {
   final GeoPoint businessPoint;
   final String businessName;
   final ValueChanged<GeoPoint> onDeliveryPointChanged;
+  final GeoPoint? mapFocus;
+
+  /// null: la plataforma no tiene GPS y no se muestra el botón.
+  final VoidCallback? onUseMyLocation;
+  final bool locating;
 
   const _AddressSection({
     required this.addressController,
@@ -482,6 +522,9 @@ class _AddressSection extends StatelessWidget {
     required this.businessPoint,
     required this.businessName,
     required this.onDeliveryPointChanged,
+    this.mapFocus,
+    this.onUseMyLocation,
+    this.locating = false,
   });
 
   @override
@@ -522,6 +565,16 @@ class _AddressSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text('Toca el mapa para marcar dónde entregar.', style: Theme.of(context).textTheme.bodySmall),
+        if (onUseMyLocation != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: locating ? null : onUseMyLocation,
+            icon: locating
+                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.my_location),
+            label: Text(locating ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'),
+          ),
+        ],
         const SizedBox(height: 8),
         AppMap(
           markers: [
@@ -529,6 +582,7 @@ class _AddressSection extends StatelessWidget {
             MapMarkers.customer(deliveryPoint),
           ],
           onTap: onDeliveryPointChanged,
+          focus: mapFocus,
         ),
       ],
     );

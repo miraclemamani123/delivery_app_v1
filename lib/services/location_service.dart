@@ -191,6 +191,18 @@ class LocationService {
     }
   }
 
+  /// Posición actual del GPS, o null si no se pudo (sin soporte, sin señal
+  /// en 20 s o error del plugin). Pedir antes el permiso con [ensurePermission].
+  static Future<GeoPoint?> currentPosition() async {
+    if (!backend.isSupportedPlatform) return null;
+    try {
+      return await backend.currentPosition();
+    } catch (error) {
+      debugPrint('LocationService.currentPosition: $error');
+      return null;
+    }
+  }
+
   /// Algunas plataformas no informan la precisión: se toma como precisa.
   static Future<bool> _isReduced() async {
     try {

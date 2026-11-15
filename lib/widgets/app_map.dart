@@ -34,6 +34,10 @@ class AppMap extends StatefulWidget {
 
   final double height;
 
+  /// Si no es null y cambia, el mapa se centra en este punto (por ejemplo,
+  /// al usar "Mi ubicación actual").
+  final GeoPoint? focus;
+
   /// false: no descarga calles (las pruebas no usan internet).
   static bool useOnlineTiles = true;
 
@@ -41,7 +45,14 @@ class AppMap extends StatefulWidget {
   // OpenStreetMap pide identificar la app que descarga las calles.
   static const String _userAgentPackage = 'com.example.app_delivey';
 
-  const AppMap({super.key, required this.markers, this.route = const [], this.onTap, this.height = 220});
+  const AppMap({
+    super.key,
+    required this.markers,
+    this.route = const [],
+    this.onTap,
+    this.height = 220,
+    this.focus,
+  });
 
   @override
   State<AppMap> createState() => _AppMapState();
@@ -49,6 +60,23 @@ class AppMap extends StatefulWidget {
 
 class _AppMapState extends State<AppMap> {
   bool _tilesFailed = false;
+  final MapController _controller = MapController();
+
+  @override
+  void didUpdateWidget(AppMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final focus = widget.focus;
+    if (focus != null && focus != oldWidget.focus) {
+      // El mapa ya está dibujado: se mueve sin cambiar el zoom.
+      _controller.move(_latLng(focus), _controller.camera.zoom);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   static LatLng _latLng(GeoPoint point) => LatLng(point.latitude, point.longitude);
 
@@ -73,6 +101,7 @@ class _AppMapState extends State<AppMap> {
         child: Stack(
           children: [
             FlutterMap(
+              mapController: _controller,
               options: MapOptions(
                 initialCenter: points.isEmpty ? _latLng(GeoPoints.quillabamba) : points.first,
                 initialZoom: 16,

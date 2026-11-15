@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:app_delivey/data/orders_dao.dart';
@@ -20,7 +21,10 @@ import 'package:app_delivey/screens/checkout_screen.dart';
 import 'package:app_delivey/screens/order_success_screen.dart';
 import 'package:app_delivey/screens/orders_screen.dart';
 import 'package:app_delivey/screens/payment_processing_screen.dart';
+import 'package:app_delivey/services/location_service.dart';
 import 'package:app_delivey/widgets/app_map.dart';
+
+import 'helpers/fake_location_backend.dart';
 
 import 'helpers/test_database.dart';
 
@@ -228,12 +232,13 @@ void main() {
   });
 
   group('pantallas', () {
-    Future<void> openCheckout(WidgetTester tester) async {
+    Future<void> openCheckout(WidgetTester tester, {FakeLocationBackend? gps}) async {
       tester.view.physicalSize = const Size(500, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
       state = await openTestAppState();
+      if (gps != null) LocationService.backend = gps; // openTestAppState lo deja sin GPS
       await state.session.login('demo@quillaexpress.test', 'demo123');
       final panaderia = business('b2');
       state.cart.add(product(panaderia, 'p4'), panaderia, quantity: 2); // 5.00 + 3.00 de envío
@@ -287,6 +292,53 @@ void main() {
       final saved = state.session.currentUserOrders.first.deliveryLocation!;
       expect(saved, isNot(MockData.sampleDeliveryLocation));
       expect(GeoPoints.distanceMeters(saved, MockData.sampleDeliveryLocation), lessThan(1000));
+    });
+
+    testWidgets('sin GPS (escritorio) no aparece "Usar mi ubicación actual"', (tester) async {
+      await openCheckout(tester);
+      expect(find.text('Usar mi ubicación actual'), findsNothing);
+      expect(find.byType(AppMap), findsOneWidget, reason: 'se sigue tocando el mapa');
+    });
+
+    testWidgets('"Usar mi ubicación actual" mueve el punto a la posición del GPS', (tester) async {
+      final gps = FakeLocationBackend(position: (latitude: -12.8610, longitude: -72.6950));
+      await openCheckout(tester, gps: gps);
+
+      final button = find.text('Usar mi ubicación actual');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('marcamos tu ubicación actual'), findsOneWidget);
+
+      await confirm(tester);
+      await tester.pump(PaymentProcessingScreen.processingTime);
+      await tester.pumpAndSettle();
+      expect(state.session.currentUserOrders.first.deliveryLocation, gps.position);
+    });
+
+    testWidgets('sin permiso de ubicación, el punto queda igual y se avisa', (tester) async {
+      final gps = FakeLocationBackend(
+        permission: LocationPermission.denied,
+        permissionAfterRequest: LocationPermission.denied,
+      );
+      await openCheckout(tester, gps: gps);
+
+      final button = find.text('Usar mi ubicación actual');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      // Con el diálogo abierto el botón muestra un indicador que gira: no se
+      // puede esperar a que todo quede quieto.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Buscando tu ubicación…'), findsOneWidget);
+      await tester.tap(find.text('Continuar')); // diálogo propio → permiso del sistema (negado)
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No diste permiso de ubicación. Marca el punto tocando el mapa.'), findsOneWidget);
+
+      await confirm(tester);
+      await tester.pump(PaymentProcessingScreen.processingTime);
+      await tester.pumpAndSettle();
+      expect(state.session.currentUserOrders.first.deliveryLocation, MockData.sampleDeliveryLocation);
     });
 
     testWidgets('si la base rechaza el pedido, muestra el motivo y no se cierra', (tester) async {
