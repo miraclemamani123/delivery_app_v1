@@ -20,6 +20,7 @@ El esquema está en `assets/db/schema.sql` y el diagrama en
 | `payments` | El pago del pedido. Sin datos de tarjeta. |
 | `refunds` | El reembolso (simulado) de un pedido cancelado que se pagó con Yape/Plin o tarjeta. |
 | `order_status_history` | Cada cambio de estado del pedido, con su hora (para la línea de tiempo). |
+| `delivery_evidence` | La prueba de entrega: foto, ubicación y hora (versión 5). |
 
 ## Decisiones, en palabras simples
 
@@ -168,13 +169,12 @@ Se probó con una base versión 1 con pedidos, detalle y pagos
   basta `ALTER TABLE ... ADD COLUMN`, sin reconstruir tablas. También ubica
   los datos de ejemplo.
 
-### 18. La posición del repartidor no se guarda: se calcula
-No hay GPS ni servidor, así que la posición del repartidor es **simulada**:
-desde la hora de "Recogido" (que ya está en `order_status_history`) avanza en
-línea recta del negocio al punto de entrega a 15 km/h. Como se puede calcular
-en cualquier momento, no hace falta guardar posiciones en la base. En una app
-real, el celular del repartidor enviaría su GPS a un servidor y se guardaría
-en una tabla de posiciones.
+### 18. La posición del repartidor: estimada o real (GPS)
+Hasta la versión 4 la posición era solo **simulada**: desde la hora de
+"Recogido" (que ya está en `order_status_history`) avanza en línea recta del
+negocio al punto de entrega a 15 km/h. Como se calcula en cualquier momento,
+no hace falta guardarla. Desde la versión 5 se guarda también la posición
+**real** (ver la decisión 21) y la simulada queda como respaldo.
 
 ### 19. Cola de repartidores, tope y botón "Disponible" (versión 4)
 Como en las apps reales, el cliente **paga primero** y el repartidor se
@@ -215,6 +215,44 @@ un reembolso de un pedido no cancelado, de un pago en efectivo ni por otro
 monto. La migración crea el reembolso de los pedidos que ya estaban
 cancelados, con la hora en que se cancelaron.
 
+### 21. Posición real del repartidor y evidencia de entrega (versión 5)
+Fase 6 (capacidades nativas): el celular del repartidor usa su GPS y su
+cámara.
+
+- **Última posición, no un historial:** `orders` guarda solo la **última**
+  posición real del repartidor (`courier_latitude`, `courier_longitude`) y su
+  hora (`courier_location_at`). Para que el cliente lo vea en el mapa basta
+  la última; guardar cada punto llenaría la base sin usarse. Las tres van
+  juntas (CHECK) y en rango.
+- **Real o estimada:** si la posición es de hace 2 minutos o menos
+  (`AppLimits.realPositionMaxAgeMinutes`), el cliente ve "Ubicación en tiempo
+  real (GPS)". Si no hay posición o es más antigua (el repartidor cerró el
+  panel, no dio permiso o no tiene GPS), ve "Posición estimada" (decisión
+  18).
+- **Sin servidor:** la posición pasa de un usuario a otro por la base
+  incorporada, así que se ve en el **mismo celular** al cambiar de cuenta
+  (repartidor → cliente). En una app real viajaría por un servidor.
+- **Evidencia en su propia tabla:** `delivery_evidence` (una fila por pedido,
+  con `order_id` como llave primaria) guarda la foto, dónde y cuándo se
+  entregó. Es una tabla aparte porque solo existe para los pedidos
+  entregados y queda más clara en el diagrama que cuatro columnas más en
+  `orders`.
+- **La foto no va en la base:** se copia en la carpeta de la app
+  (`<documentos>/QuillaExpress/evidencias/`) y la base guarda su ruta
+  **relativa** a esa carpeta (la ruta absoluta puede cambiar, por ejemplo en
+  iOS al actualizar la app). Guardar la imagen como BLOB haría la base
+  pesada.
+- **Reglas en la base:** `trg_delivery_evidence_insert_rules` solo admite
+  evidencia de un pedido entregado (la app marca "entregado" y guarda la
+  evidencia en la misma transacción) y `trg_delivery_evidence_fixed` no deja
+  modificarla. Foto y coordenadas son opcionales: sin cámara se puede
+  entregar sin foto y sin permiso de ubicación, sin coordenadas.
+- **Migración:** todo es nuevo u opcional, así que `v5.sql` usa
+  `ALTER TABLE ... ADD COLUMN` y `CREATE TABLE`, sin reconstruir tablas. Los
+  pedidos existentes quedan sin posición real ni evidencia. La prueba
+  compara una base migrada con una nueva (mismas columnas, tablas, índices y
+  triggers).
+
 ## Casos que la base rechaza (probados)
 
 | Intento | Qué responde la base |
@@ -238,6 +276,9 @@ cancelados, con la hora en que se cancelaron.
 | Cambiar el repartidor de un pedido asignado | Un pedido asignado no cambia de repartidor |
 | Reembolsar un pedido que no está cancelado | Solo se reembolsa un pedido cancelado |
 | Editar el monto de un reembolso | Un reembolso registrado no se modifica |
+| Posición del repartidor sin hora | `CHECK constraint failed: courier_location_at = ...` |
+| Evidencia de un pedido que no está entregado | La evidencia solo se guarda para un pedido entregado |
+| Cambiar la evidencia de una entrega | La evidencia de entrega no se modifica |
 | Cancelar un pedido ya recogido | Cambio de estado no permitido para este pedido |
 | Guardar solo la latitud de un negocio | `CHECK constraint failed: longitude BETWEEN -180 AND 180 ...` |
 | Cambiar el punto de entrega de un pedido | Los datos de un pedido confirmado no se modifican |

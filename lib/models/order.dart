@@ -62,6 +62,11 @@ class Order {
   final GeoPoint? businessLocation;
   final GeoPoint? deliveryLocation;
 
+  // Última posición real (GPS) del repartidor mientras lo lleva y su hora
+  // (esquema v5). null si no tiene GPS, no dio permiso o el pedido es antiguo.
+  final GeoPoint? courierLocation;
+  final DateTime? courierLocationAt;
+
   /// Historial de estados, del más antiguo al más reciente (tabla
   /// order_status_history), para la línea de tiempo.
   final List<OrderStatusChange> history;
@@ -95,6 +100,31 @@ class Order {
   /// con reembolso.
   bool waitedTooLong(DateTime now) => minutesWaiting(now) >= AppLimits.maxQueueWaitMinutes;
 
+  /// Copia del pedido con otra posición real del repartidor (para mostrar
+  /// la más nueva del GPS sin volver a leer la base).
+  Order withCourierLocation(GeoPoint location, DateTime at) => Order(
+        id: id,
+        businessName: businessName,
+        date: date,
+        items: items,
+        total: total,
+        status: status,
+        paymentMethod: paymentMethod,
+        address: address,
+        estimatedTime: estimatedTime,
+        cashGiven: cashGiven,
+        changeDue: changeDue,
+        refundAmount: refundAmount,
+        customerName: customerName,
+        courierName: courierName,
+        businessAddress: businessAddress,
+        businessLocation: businessLocation,
+        deliveryLocation: deliveryLocation,
+        courierLocation: location,
+        courierLocationAt: at,
+        history: history,
+      );
+
   const Order({
     required this.id,
     required this.businessName,
@@ -113,6 +143,8 @@ class Order {
     this.businessAddress,
     this.businessLocation,
     this.deliveryLocation,
+    this.courierLocation,
+    this.courierLocationAt,
     this.history = const [],
   });
 }

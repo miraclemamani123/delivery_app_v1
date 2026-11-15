@@ -1,10 +1,11 @@
 // test/migration_test.dart
 //
 // Migraciones del esquema: una base creada con una versión anterior se abre
-// con la app actual (versión 4) y conserva todo.
+// con la app actual (versión 5) y conserva todo.
 // - 1 → 2: estado "listo" e historial de estados.
 // - 2 → 3: ubicaciones del mapa.
 // - 3 → 4: cola de pedidos, botón "Disponible" y reembolsos.
+// - 4 → 5: posición real del repartidor y evidencia de entrega (Fase 6).
 
 import 'dart:io';
 
@@ -328,6 +329,128 @@ void main() {
       await db.delete('orders', where: 'id = ?', whereArgs: [id]);
       expect(await db.query('refunds', where: 'order_id = ?', whereArgs: [id]), isEmpty);
       await database.close();
+    });
+  });
+
+  group('4 → 5: posición real del repartidor y evidencia de entrega', () {
+    late String v4Path;
+
+    /// Base versión 4: un pedido en camino y otro entregado, con su pago.
+    setUp(() async {
+      v4Path = '${Directory.systemTemp.createTempSync('qx_v4').path}/v4.db';
+      final schema = File('test/fixtures/schema_v4.sql').readAsStringSync();
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(
+        v4Path,
+        options: OpenDatabaseOptions(
+          version: 4,
+          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+          onCreate: (db, _) async {
+            for (final statement in AppDatabase.splitStatements(schema)) {
+              await db.execute(statement);
+            }
+          },
+        ),
+      );
+      Future<void> sql(String statement) => db.execute(statement);
+      final hash = 'a' * 64, salt = 'b' * 32;
+      await sql("INSERT INTO users (id, name, email, phone, role, password_hash, password_salt, password_iterations) VALUES "
+          "(1, 'Cliente', 'cliente@quillaexpress.test', '900000001', 'cliente', '$hash', '$salt', 1), "
+          "(2, 'Dueño', 'dueno@quillaexpress.test', '900000002', 'negocio', '$hash', '$salt', 1), "
+          "(3, 'Repartidor', 'rep@quillaexpress.test', '900000003', 'repartidor', '$hash', '$salt', 1)");
+      await sql("INSERT INTO categories (id, name) VALUES (1, 'Restaurante')");
+      await sql('INSERT INTO businesses (id, owner_user_id, category_id, name, description, address, phone, '
+          'delivery_min_minutes, delivery_max_minutes, delivery_fee_cents, latitude, longitude) VALUES '
+          "(1, 2, 1, 'Fogón de Prueba', 'Comida de prueba del valle', 'Jr. Prueba 1', '900000002', 20, 30, 300, -12.86, -72.69)");
+      await sql("UPDATE businesses SET status = 'aprobado' WHERE id = 1");
+      await sql("INSERT INTO products (id, business_id, name, description, price_cents, max_per_order) VALUES "
+          "(1, 1, 'Juane', 'Juane de gallina', 1500, 3)");
+      await sql("INSERT INTO couriers (id, user_id, vehicle) VALUES (1, 3, 'bicicleta')");
+      await sql("UPDATE couriers SET status = 'aprobado' WHERE id = 1");
+      for (final id in [1080, 1081]) {
+        await sql('INSERT INTO orders (id, customer_user_id, business_id, business_name, delivery_address, '
+            'delivery_reference, subtotal_cents, delivery_fee_cents, total_cents, estimated_min_minutes, '
+            'estimated_max_minutes, created_at, delivery_latitude, delivery_longitude) VALUES '
+            "($id, 1, 1, 'Fogón de Prueba', 'Av. 1', 'Ref', 1500, 300, 1800, 20, 30, '2026-11-01 10:00:00', -12.87, -72.70)");
+        await sql("INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity) "
+            "VALUES ($id, 1, 'Juane', 1500, 1)");
+        await sql("INSERT INTO payments (order_id, method, amount_cents) VALUES ($id, 'yape_plin', 1800)");
+        await sql("UPDATE orders SET status = 'listo', courier_id = 1 WHERE id = $id");
+        await sql("UPDATE orders SET status = 'en_camino' WHERE id = $id");
+      }
+      await sql("UPDATE orders SET status = 'entregado' WHERE id = 1081");
+      await db.close();
+    });
+
+    test('conserva los pedidos, sin posición real ni evidencia', () async {
+      final database = await openTestDatabase(path: v4Path);
+      final db = database.db;
+      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, AppDatabase.schemaVersion);
+
+      final orders = await db.query('orders',
+          columns: ['id', 'status', 'courier_id', 'courier_latitude', 'courier_longitude', 'courier_location_at'],
+          orderBy: 'id');
+      expect(orders, [
+        {'id': 1080, 'status': 'en_camino', 'courier_id': 1, 'courier_latitude': null,
+            'courier_longitude': null, 'courier_location_at': null},
+        {'id': 1081, 'status': 'entregado', 'courier_id': 1, 'courier_latitude': null,
+            'courier_longitude': null, 'courier_location_at': null},
+      ]);
+      expect(await db.query('order_items'), hasLength(2));
+      expect(await db.query('payments'), hasLength(2));
+      expect(await db.query('order_status_history'), isNotEmpty);
+      expect(await db.query('delivery_evidence'), isEmpty);
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      expect((await db.rawQuery('PRAGMA integrity_check')).first.values.first, 'ok');
+      await database.close();
+    });
+
+    test('después de migrar valen las reglas de la posición y de la evidencia', () async {
+      final database = await openTestDatabase(path: v4Path);
+      final db = database.db;
+
+      // La posición del repartidor se guarda con su hora...
+      await db.update('orders', {
+        'courier_latitude': -12.865, 'courier_longitude': -72.691, 'courier_location_at': '2026-11-01 10:20:00',
+      }, where: 'id = 1080');
+      // ...y las tres van juntas.
+      await expectLater(db.update('orders', {'courier_location_at': null}, where: 'id = 1080'),
+          throwsA(isA<DatabaseException>()));
+      await expectLater(db.update('orders', {'courier_longitude': 200}, where: 'id = 1080'),
+          throwsA(isA<DatabaseException>()));
+
+      // La evidencia solo es de pedidos entregados y no cambia.
+      await expectLater(db.insert('delivery_evidence', {'order_id': 1080}), throwsA(isA<DatabaseException>()));
+      await db.insert('delivery_evidence', {
+        'order_id': 1081, 'photo_path': 'evidencias/QX-1081.jpg', 'latitude': -12.87, 'longitude': -72.70,
+        'taken_at': '2026-11-01 10:30:00',
+      });
+      await expectLater(db.update('delivery_evidence', {'photo_path': 'otra.jpg'}, where: 'order_id = 1081'),
+          throwsA(isA<DatabaseException>()));
+      await expectLater(db.insert('delivery_evidence', {'order_id': 1081}), throwsA(isA<DatabaseException>()),
+          reason: 'una sola evidencia por pedido');
+
+      // Borrar el pedido borra su evidencia (cascada).
+      await db.delete('orders', where: 'id = 1081');
+      expect(await db.query('delivery_evidence'), isEmpty);
+      await database.close();
+    });
+
+    test('una base migrada tiene el mismo esquema que una nueva', () async {
+      final migrated = await openTestDatabase(path: v4Path);
+      final fresh = await openTestDatabase();
+      Future<List<Object?>> columns(AppDatabase database, String table) async =>
+          [for (final row in await database.db.rawQuery('PRAGMA table_info($table)')) row['name']];
+      Future<List<Object?>> objects(AppDatabase database) async => [
+            for (final row in await database.db.rawQuery(
+                "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"))
+              '${row['type']} ${row['name']}',
+          ];
+
+      expect(await columns(migrated, 'orders'), await columns(fresh, 'orders'));
+      expect(await columns(migrated, 'delivery_evidence'), await columns(fresh, 'delivery_evidence'));
+      expect(await objects(migrated), await objects(fresh), reason: 'mismas tablas, índices y triggers');
+      await migrated.close();
+      await fresh.close();
     });
   });
 }

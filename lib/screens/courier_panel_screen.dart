@@ -372,7 +372,7 @@ class _DeliveryCard extends StatelessWidget {
             // al recogerlo, la casa del cliente.
             if (order.status == OrderStatus.listo || order.status == OrderStatus.enCamino) ...[
               const SizedBox(height: 12),
-              _DeliveryMap(order: order),
+              _DeliveryMap(order: order, panel: panel),
             ],
             const SizedBox(height: 8),
             // Lo más importante en la puerta: si hay que cobrar o no.
@@ -533,12 +533,13 @@ class _CountTab extends StatelessWidget {
 
 /// Mapa de la entrega para el repartidor.
 /// - Por recoger: el negocio ("Ve a recoger").
-/// - En camino: el punto de entrega, el recorrido y su posición simulada,
-///   que se mueve cada segundo.
+/// - En camino: el punto de entrega, el recorrido y su posición: la real del
+///   GPS si la está compartiendo; si no, la estimada, que se mueve cada segundo.
 class _DeliveryMap extends StatefulWidget {
   final Order order;
+  final CourierPanel panel;
 
-  const _DeliveryMap({required this.order});
+  const _DeliveryMap({required this.order, required this.panel});
 
   @override
   State<_DeliveryMap> createState() => _DeliveryMapState();
@@ -570,7 +571,12 @@ class _DeliveryMapState extends State<_DeliveryMap> {
     final business = order.businessLocation ?? GeoPoints.quillabamba;
     final home = order.deliveryLocation;
     final onTheWay = order.status == OrderStatus.enCamino;
-    final simulation = DeliverySimulation.at(order, DateTime.now());
+    // Su última posición del GPS (más nueva que la guardada en el pedido).
+    final live = widget.panel.lastPosition;
+    final simulation = DeliverySimulation.courierPosition(
+      live == null ? order : order.withCourierLocation(live.point, live.at),
+      DateTime.now(),
+    );
 
     final title = !onTheWay
         ? 'Ve a recoger a ${order.businessName}'
@@ -599,6 +605,28 @@ class _DeliveryMapState extends State<_DeliveryMap> {
           ],
           route: onTheWay && home != null ? [business, home] : const [],
         ),
+        if (onTheWay)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: [
+                Icon(
+                  widget.panel.isTracking ? Icons.gps_fixed : Icons.gps_off,
+                  size: 16,
+                  color: widget.panel.isTracking ? AppColors.primary : theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    widget.panel.isTracking
+                        ? 'Compartiendo tu ubicación (GPS) mientras este panel está abierto.'
+                        : 'Sin GPS: el cliente ve una posición estimada.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (onTheWay && home == null)
           Padding(
             padding: const EdgeInsets.only(top: 4),

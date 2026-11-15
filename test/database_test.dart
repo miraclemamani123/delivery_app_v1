@@ -26,7 +26,7 @@ void main() {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
     expect(tables.map((row) => row['name']), [
-      'businesses', 'categories', 'couriers', 'favorites', 'order_items',
+      'businesses', 'categories', 'couriers', 'delivery_evidence', 'favorites', 'order_items',
       'order_status_history', 'orders', 'payments', 'products', 'refunds', 'users',
     ]);
     final foreignKeys = await database.db.rawQuery('PRAGMA foreign_keys');

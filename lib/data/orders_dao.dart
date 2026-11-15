@@ -198,6 +198,16 @@ class OrdersDao {
         return null;
       });
 
+  /// Guarda la posición real (GPS) del repartidor en los pedidos que lleva
+  /// en camino, con la hora de la base. Devuelve cuántos pedidos actualizó
+  /// (0 si ya no lleva ninguno: por ejemplo, justo los entregó).
+  Future<int> saveCourierLocation(String courierEmail, GeoPoint point) => _db.rawUpdate(
+        'UPDATE orders SET courier_latitude = ?, courier_longitude = ?, '
+        "courier_location_at = datetime('now', 'localtime') "
+        "WHERE status = 'en_camino' AND courier_id = $_ownCourier",
+        [point.latitude, point.longitude, courierEmail],
+      );
+
   Future<bool> _courierUpdate(
     DatabaseExecutor db,
     String courierEmail,
@@ -280,6 +290,9 @@ class OrdersDao {
           businessAddress: row['business_address'] as String?,
           businessLocation: DbFormat.point(row['business_latitude'], row['business_longitude']),
           deliveryLocation: DbFormat.point(row['delivery_latitude'], row['delivery_longitude']),
+          courierLocation: DbFormat.point(row['courier_latitude'], row['courier_longitude']),
+          courierLocationAt:
+              row['courier_location_at'] == null ? null : DateTime.parse(row['courier_location_at'] as String),
           history: historyByOrder[row['id']] ?? const [],
         ),
     ];

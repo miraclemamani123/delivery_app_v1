@@ -19,6 +19,7 @@ erDiagram
     orders ||--|| payments : "se paga con"
     orders ||--|{ order_status_history : "registra"
     orders ||--o| refunds : "se reembolsa con"
+    orders ||--o| delivery_evidence : "se prueba con"
 
     users {
         int id PK
@@ -96,6 +97,9 @@ erDiagram
         text created_at
         real delivery_latitude "punto de entrega (opcional)"
         real delivery_longitude "punto de entrega (opcional)"
+        real courier_latitude "última posición GPS del repartidor (opcional, v5)"
+        real courier_longitude "última posición GPS del repartidor (opcional, v5)"
+        text courier_location_at "hora de esa posición (v5)"
     }
     order_items {
         int id PK
@@ -119,6 +123,13 @@ erDiagram
         int order_id FK "UK: un reembolso por pedido"
         int amount_cents "el monto pagado"
         text refunded_at
+    }
+    delivery_evidence {
+        int order_id PK "FK: una evidencia por pedido entregado"
+        text photo_path "relativa a la carpeta de la app (opcional)"
+        real latitude "dónde se entregó (opcional)"
+        real longitude "dónde se entregó (opcional)"
+        text taken_at "fecha y hora de la entrega"
     }
     order_status_history {
         int id PK
@@ -144,9 +155,10 @@ erDiagram
 | orders 1 — 1 payments | Cada pedido tiene un pago. |
 | orders 1 — 1..N order_status_history | Cada cambio de estado del pedido queda registrado con su hora (lo escriben triggers). |
 | orders 1 — 0..1 refunds | Un pedido cancelado que se pagó con Yape/Plin o tarjeta tiene su reembolso (lo escribe un trigger). |
+| orders 1 — 0..1 delivery_evidence | Un pedido entregado puede tener su evidencia: foto, ubicación y hora (esquema v5). |
 | users N — N businesses (favorites) | Un usuario marca varios negocios y un negocio es favorito de varios usuarios. |
 
-## Estados del pedido (esquema versión 4)
+## Estados del pedido (esquema versión 5, sin cambios desde la 4)
 
 ```mermaid
 stateDiagram-v2

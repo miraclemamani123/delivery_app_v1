@@ -24,4 +24,9 @@ class AppLimits {
   /// Batería (en %) por debajo de la cual se avisa al repartidor al ponerse
   /// "Disponible". Solo es un aviso: no le impide trabajar.
   static const int lowBatteryPercent = 20;
+
+  /// Minutos que se considera "reciente" la última posición real (GPS) del
+  /// repartidor. Si es más antigua (por ejemplo, cerró el panel), el cliente
+  /// ve la posición estimada.
+  static const int realPositionMaxAgeMinutes = 2;
 }

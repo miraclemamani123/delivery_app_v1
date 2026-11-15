@@ -179,6 +179,14 @@ CREATE TABLE orders (
   delivery_latitude     REAL CHECK (delivery_latitude BETWEEN -90 AND 90),
   delivery_longitude    REAL CHECK (delivery_longitude BETWEEN -180 AND 180
                                     AND ((delivery_latitude IS NULL) = (delivery_longitude IS NULL))),
+  -- Última posición REAL (GPS) del repartidor mientras lleva el pedido, con
+  -- su hora. Opcional: sin GPS o sin permiso queda NULL y el cliente ve la
+  -- posición estimada. Las tres van juntas.
+  courier_latitude      REAL CHECK (courier_latitude BETWEEN -90 AND 90),
+  courier_longitude     REAL CHECK (courier_longitude BETWEEN -180 AND 180
+                                    AND ((courier_latitude IS NULL) = (courier_longitude IS NULL))),
+  courier_location_at   TEXT CHECK (courier_location_at = datetime(courier_location_at)
+                                    AND ((courier_latitude IS NULL) = (courier_location_at IS NULL))),
   CHECK (total_cents = subtotal_cents + delivery_fee_cents),
   -- Recogido o entregado, alguien lo llevó. "Listo" sin repartidor = en cola.
   CHECK (courier_id IS NOT NULL OR status IN ('en_preparacion', 'listo', 'cancelado'))
@@ -236,6 +244,21 @@ CREATE TABLE refunds (
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   refunded_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
                CHECK (refunded_at = datetime(refunded_at))
+);
+
+-- Evidencia de entrega: foto que tomó el repartidor al entregar, dónde y
+-- cuándo. Una por pedido entregado. photo_path es relativo a la carpeta de
+-- la app (<documentos>/QuillaExpress), porque la ruta absoluta puede cambiar
+-- (por ejemplo, en iOS al actualizar la app). Sin cámara se puede entregar
+-- sin foto; sin permiso de ubicación, sin coordenadas.
+CREATE TABLE delivery_evidence (
+  order_id     INTEGER PRIMARY KEY REFERENCES orders (id) ON DELETE CASCADE,
+  photo_path   TEXT CHECK (photo_path IS NULL OR length(trim(photo_path)) > 0),
+  latitude     REAL CHECK (latitude BETWEEN -90 AND 90),
+  longitude    REAL CHECK (longitude BETWEEN -180 AND 180
+                           AND ((latitude IS NULL) = (longitude IS NULL))),
+  taken_at     TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+               CHECK (taken_at = datetime(taken_at))
 );
 
 -- Historial de estados de cada pedido, con su hora. Lo llenan los triggers
@@ -522,8 +545,25 @@ BEGIN
   SELECT RAISE(ABORT, 'Un reembolso registrado no se modifica');
 END;
 
+-- La evidencia solo se guarda para un pedido entregado (la app marca
+-- "entregado" y guarda la evidencia en la misma transacción).
+CREATE TRIGGER trg_delivery_evidence_insert_rules
+BEFORE INSERT ON delivery_evidence
+BEGIN
+  SELECT RAISE(ABORT, 'La evidencia solo se guarda para un pedido entregado')
+  WHERE (SELECT status FROM orders WHERE id = NEW.order_id) IS NOT 'entregado';
+END;
+
+-- Una vez guardada, la evidencia no cambia.
+CREATE TRIGGER trg_delivery_evidence_fixed
+BEFORE UPDATE ON delivery_evidence
+BEGIN
+  SELECT RAISE(ABORT, 'La evidencia de entrega no se modifica');
+END;
+
 -- Versión del esquema. La 2 agregó el estado "listo" y el historial de
 -- estados; la 3, las ubicaciones del mapa; la 4, la cola de pedidos, el
--- botón "Disponible" del repartidor y los reembolsos. Las bases anteriores se
+-- botón "Disponible" del repartidor y los reembolsos; la 5, la posición real
+-- del repartidor y la evidencia de entrega (Fase 6). Las bases anteriores se
 -- actualizan con assets/db/migrations/v<N>.sql.
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;

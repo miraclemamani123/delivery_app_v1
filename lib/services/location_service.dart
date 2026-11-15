@@ -203,6 +203,20 @@ class LocationService {
     }
   }
 
+  /// Posiciones del GPS mientras alguien escuche (precisión alta, cada 10 m).
+  /// null si la plataforma no tiene GPS o el plugin falla al empezar. Los
+  /// errores posteriores llegan por el stream (hay que manejar onError).
+  /// Solo en primer plano: no se pide ubicación en segundo plano.
+  static Stream<GeoPoint>? positionStream() {
+    if (!backend.isSupportedPlatform) return null;
+    try {
+      return backend.positionStream();
+    } catch (error) {
+      debugPrint('LocationService.positionStream: $error');
+      return null;
+    }
+  }
+
   /// Algunas plataformas no informan la precisión: se toma como precisa.
   static Future<bool> _isReduced() async {
     try {
