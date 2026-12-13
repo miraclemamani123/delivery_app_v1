@@ -7,6 +7,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:app_delivey/core/utils/password_hasher.dart';
@@ -15,6 +17,7 @@ import 'package:app_delivey/models/app_state.dart';
 import 'package:app_delivey/services/battery_service.dart';
 import 'package:app_delivey/services/biometric_service.dart';
 import 'package:app_delivey/services/delivery_photo_service.dart';
+import 'package:app_delivey/services/gemini_service.dart';
 import 'package:app_delivey/services/location_service.dart';
 import 'package:app_delivey/widgets/app_map.dart';
 
@@ -38,6 +41,10 @@ Future<AppDatabase> openTestDatabase({String path = inMemoryDatabasePath}) {
   DeliveryPhotoService.backend = FakePhotoBackend();
   // Ni huella: el pago sigue el flujo de siempre.
   BiometricService.backend = FakeBiometricBackend(isSupportedPlatform: false);
+  // Ni IA: sin clave (el asistente se oculta) y, si una prueba pone clave
+  // sin su propio cliente falso, la "red" falla en vez de usar internet.
+  GeminiService.apiKey = '';
+  GeminiService.clientFactory = () => MockClient((_) async => throw http.ClientException('Sin red en pruebas'));
   // Ni batería: el canal responde "no implementado" (en las pruebas de
   // widgets, un canal sin respuesta simulada se quedaría esperando).
   TestWidgetsFlutterBinding.ensureInitialized()

@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../data/mock_data.dart';
+import '../widgets/assistant_sheet.dart';
 import '../widgets/responsive_center.dart';
+import '../widgets/session_scope.dart';
 
 /// Preguntas frecuentes y datos de contacto (de ejemplo).
 class HelpScreen extends StatelessWidget {
@@ -12,6 +14,7 @@ class HelpScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final showAssistant = AssistantSheet.isAvailableFor(SessionScope.of(context).currentUser);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ayuda y Soporte')),
@@ -35,6 +38,16 @@ class HelpScreen extends StatelessWidget {
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
                   children: [Text(faq.answer, style: theme.textTheme.bodyMedium)],
+                ),
+              ),
+            if (showAssistant)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.smart_toy_outlined, color: AppColors.primary),
+                  title: const Text('¿No encuentras tu respuesta?'),
+                  subtitle: const Text('Pregúntale al Asistente QuillaExpress'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => AssistantSheet.open(context),
                 ),
               ),
             Padding(

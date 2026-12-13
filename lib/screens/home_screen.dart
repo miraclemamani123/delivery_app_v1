@@ -10,6 +10,7 @@ import '../widgets/app_state_scope.dart';
 import '../widgets/custom_app_bar.dart';
 import '../widgets/business_card.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/assistant_sheet.dart';
 import '../widgets/category_bar.dart';
 import '../widgets/home_header.dart';
 import '../widgets/info_banners.dart';
@@ -156,6 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Dirección del último pedido (sin la referencia entre paréntesis).
     final lastAddress = session.currentUserOrders.isEmpty ? null : session.currentUserOrders.first.address;
     final address = lastAddress?.split(' (').first;
+    final showAssistant = AssistantSheet.isAvailableFor(user);
 
     return Scaffold(
       appBar: CustomAppBar(
@@ -163,6 +165,14 @@ class _HomeScreenState extends State<HomeScreen> {
         textScale: MediaQuery.textScalerOf(context).scale(1),
       ),
       drawer: const AppDrawer(),
+      // Asistente con IA (expo de Linder): solo si la app tiene clave.
+      floatingActionButton: showAssistant
+          ? FloatingActionButton(
+              tooltip: 'Asistente QuillaExpress',
+              onPressed: () => AssistantSheet.open(context),
+              child: const Icon(Icons.smart_toy_outlined),
+            )
+          : null,
       // Deslizar hacia abajo vuelve a leer los pedidos y lo más pedido.
       body: RefreshIndicator(
         onRefresh: () async {
@@ -170,7 +180,8 @@ class _HomeScreenState extends State<HomeScreen> {
           await _loadBestSellers();
         },
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 16),
+          // Con el robot, espacio extra para que no tape la última tarjeta.
+          padding: EdgeInsets.only(bottom: showAssistant ? 88 : 16),
           children: [
             HomeHeader(
               title: user == null ? 'Delivery en Quillabamba' : '¿Qué pedimos hoy, ${user.name.split(' ').first}?',
