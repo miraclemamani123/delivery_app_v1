@@ -116,6 +116,42 @@ class AssistantContext {
     return buffer.toString();
   }
 
+  // ---------- Descripción de un producto (panel del negocio) ----------
+
+  /// Largo máximo de la descripción sugerida.
+  static const int maxDescriptionLength = 200;
+
+  static const String descriptionSystemPrompt =
+      'Escribes descripciones de productos para QuillaExpress, una app de delivery de Quillabamba '
+      '(Cusco, Perú). Responde SOLO con la descripción: una o dos frases en español, máximo 25 '
+      'palabras, apetitosas y sencillas. Sin precio, sin comillas, sin Markdown y sin promociones, '
+      'descuentos ni datos que no se puedan deducir del nombre.';
+
+  /// Pedido a la IA con el nombre del producto, su precio y el negocio.
+  static String descriptionPrompt({required String productName, double? price, Business? business}) {
+    final buffer = StringBuffer('Producto: ${productName.trim()}.');
+    if (price != null) buffer.write(' Precio: ${_soles(price)}.');
+    if (business != null) buffer.write(' Negocio: ${business.name} (${business.category}).');
+    return buffer.toString();
+  }
+
+  /// Limpia la descripción que devolvió la IA (comillas, Markdown, saltos)
+  /// y la recorta a [maxDescriptionLength] caracteres.
+  static String cleanDescription(String raw) {
+    var text = raw
+        .replaceAll('**', '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'^["“«]+|["”»]+$'), '')
+        .trim();
+    if (text.length > maxDescriptionLength) {
+      text = text.substring(0, maxDescriptionLength);
+      final lastSpace = text.lastIndexOf(' ');
+      text = '${(lastSpace > 0 ? text.substring(0, lastSpace) : text).trim()}…';
+    }
+    return text;
+  }
+
   static final RegExp _tag = RegExp(r'\s*\[\[([pb]\d+)\]\]');
 
   /// Separa el texto de las marcas. Mientras la respuesta llega a pedacitos

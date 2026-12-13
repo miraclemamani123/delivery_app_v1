@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_limits.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/payment_validators.dart';
+import '../data/assistant_context.dart';
 import '../models/business_panel.dart';
 import '../models/product.dart';
+import '../services/gemini_service.dart';
 import '../widgets/responsive_center.dart';
 
 /// Formulario para agregar o editar un producto del panel del negocio.
@@ -28,6 +30,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late int _maxPerOrder;
   String? _saveError;
   bool _saving = false;
+  bool _suggesting = false;
 
   bool get _isEditing => widget.product != null;
 
@@ -60,6 +63,41 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     if (price == null) return 'Escribe el precio (ej. 12.50)';
     if (price <= 0) return 'El precio debe ser mayor que S/ 0.00';
     return null;
+  }
+
+  /// Pide a la IA (expo de Linder) una descripción a partir del nombre y el
+  /// precio. El dueño la revisa antes de guardar; "Deshacer" la devuelve.
+  Future<void> _suggestDescription() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('Primero escribe el nombre del producto.')));
+      return;
+    }
+    setState(() => _suggesting = true);
+    final previous = _descriptionController.text;
+    try {
+      final text = await GeminiService.generate(
+        systemPrompt: AssistantContext.descriptionSystemPrompt,
+        prompt: AssistantContext.descriptionPrompt(
+          productName: name,
+          price: PaymentValidators.parseAmount(_priceController.text),
+          business: widget.panel.business,
+        ),
+      );
+      if (!mounted) return;
+      _descriptionController.text = AssistantContext.cleanDescription(text);
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('Descripción sugerida por IA. Revísala antes de guardar.'),
+          action: SnackBarAction(label: 'Deshacer', onPressed: () => _descriptionController.text = previous),
+        ),
+      );
+    } on GeminiException catch (error) {
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _suggesting = false);
+    }
   }
 
   Future<void> _save() async {
@@ -122,6 +160,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   decoration: const InputDecoration(labelText: 'Descripción'),
                   validator: _validateDescription,
                 ),
+                // Solo si la app tiene clave de la IA.
+                if (GeminiService.isConfigured)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _suggesting || _saving ? null : _suggestDescription,
+                      icon: _suggesting
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.auto_awesome),
+                      label: const Text('Sugerir descripción con IA'),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _priceController,
