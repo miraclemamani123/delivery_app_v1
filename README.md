@@ -151,7 +151,7 @@ Fingerprint** (antes registra una huella en Ajustes → Seguridad).
 - Las pruebas usan GPS, cámara y huella falsos (`test/helpers/`), así que no
   necesitan hardware.
 
-## Asistente con IA (exposición de Linder)
+## Asistente con IA
 
 Tema expuesto por un compañero ("Chatbot con Gemini en Flutter") e
 incorporado al proyecto. Usa Gemini, la IA de Google, por HTTP (paquete

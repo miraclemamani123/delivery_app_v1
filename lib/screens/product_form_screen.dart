@@ -65,7 +65,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return null;
   }
 
-  /// Pide a la IA (expo de Linder) una descripción a partir del nombre y el
+  /// Pide a la IA una descripción a partir del nombre y el
   /// precio. El dueño la revisa antes de guardar; "Deshacer" la devuelve.
   Future<void> _suggestDescription() async {
     final messenger = ScaffoldMessenger.of(context);

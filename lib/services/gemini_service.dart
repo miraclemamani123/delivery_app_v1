@@ -21,7 +21,7 @@ class GeminiException implements Exception {
 }
 
 /// Conexión con Gemini (IA de Google) por HTTP, sin Firebase.
-/// Basado en el taller "Chatbot con Gemini en Flutter" (exposición de Linder).
+/// Basado en el taller "Chatbot con Gemini en Flutter" (exposición de clase).
 ///
 /// La clave NUNCA se escribe en el código: se pasa al ejecutar con
 /// `flutter run --dart-define=GEMINI_API_KEY=tu_clave`. Sin clave, la app

@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
         textScale: MediaQuery.textScalerOf(context).scale(1),
       ),
       drawer: const AppDrawer(),
-      // Asistente con IA (expo de Linder): solo si la app tiene clave.
+      // Asistente con IA: solo si la app tiene clave.
       floatingActionButton: showAssistant
           ? FloatingActionButton(
               tooltip: 'Asistente QuillaExpress',
