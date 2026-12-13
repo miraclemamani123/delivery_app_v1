@@ -151,6 +151,50 @@ Fingerprint** (antes registra una huella en Ajustes → Seguridad).
 - Las pruebas usan GPS, cámara y huella falsos (`test/helpers/`), así que no
   necesitan hardware.
 
+## Asistente con IA (exposición de Linder)
+
+Tema expuesto por un compañero ("Chatbot con Gemini en Flutter") e
+incorporado al proyecto. Usa Gemini, la IA de Google, por HTTP (paquete
+`http`), sin Firebase, con la respuesta en streaming.
+
+- **Cliente (o sin sesión):** el robot del Inicio (y "¿No encuentras tu
+  respuesta?" en Ayuda) abre el **Asistente QuillaExpress**. Conoce los
+  negocios aprobados, sus productos y precios, lo más pedido y los pedidos
+  en curso del usuario, todo leído de la base. Debajo de su respuesta
+  aparecen botones con lo que recomendó que abren el detalle del producto o
+  del negocio; un código que no existe en la base no crea botón. La IA nunca
+  agrega al carrito: el cliente agrega desde el detalle, con los límites de
+  siempre.
+- **Negocio:** en "Agregar / Editar producto", **"Sugerir descripción con
+  IA"** escribe la descripción a partir del nombre y el precio. El dueño la
+  revisa antes de guardar ("Deshacer" la devuelve).
+- A Google solo se envía el catálogo y, de los pedidos en curso, número,
+  negocio, productos, estado y total. Nunca teléfono, dirección, correo,
+  claves ni datos de pago.
+
+### Cómo activarlo
+
+La clave **no está en el código** (no se sube al repositorio). Genera una
+gratis en [Google AI Studio](https://aistudio.google.com/apikey) y pásala al
+ejecutar:
+
+```bash
+flutter run --dart-define=GEMINI_API_KEY=tu_clave
+# Si Google retira el modelo, se cambia sin tocar el código:
+flutter run --dart-define=GEMINI_API_KEY=tu_clave --dart-define=GEMINI_MODEL=otro-modelo
+```
+
+Sin clave, el robot y el botón de la descripción no aparecen y la app
+funciona como antes. Sin internet, con la clave inválida o con el límite
+gratuito superado, el chat muestra un mensaje claro y nunca se cierra. La
+clave queda dentro de la app compilada: sirve para la clase, pero no se debe
+publicar un APK con ella.
+
+Pruébalo con: *"¿Qué me recomiendas?"*, *"Algo rico por menos de S/ 15"*,
+*"¿Cómo va mi pedido?"* (como `demo@quillaexpress.test`) y *"¿Quién ganó el
+último mundial?"* (debe decir que solo ayuda con la app). Las pruebas usan
+un Gemini falso y nunca salen a internet.
+
 ## Base de datos
 
 QuillaExpress usa una base de datos **SQLite incorporada**: es un archivo dentro
