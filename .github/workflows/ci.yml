@@ -1,0 +1,52 @@
+# Integración continua: en cada push a main (o master) y en cada Pull
+# Request, GitHub analiza el código, ejecuta todas las pruebas y, solo si
+# pasan, compila un APK de prueba (debug) que se puede descargar.
+name: CI
+
+on:                                   # ① CUÁNDO corre
+  push:
+    branches: [main, master]
+  pull_request:
+
+# Si se sube otro cambio a la misma rama, se cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:                               # ② JOB 1: calidad
+    name: Analizar y testear
+    runs-on: ubuntu-latest            # ③ DÓNDE: una máquina nueva cada vez
+    steps:
+      - uses: actions/checkout@v5     # descarga el código
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"   # la misma versión del proyecto
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      # Las pruebas no usan internet, GPS, cámara, huella ni Gemini: todo es
+      # falso o en memoria (test/helpers/).
+      - run: flutter test
+
+  build:                              # ④ JOB 2: compilar
+    name: Build APK (debug)
+    needs: test                       # ⑤ solo si el JOB 1 pasó
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"
+          channel: stable
+          cache: true
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v7   # ⑥ guarda el APK para descargarlo
+        with:
+          name: quillaexpress-apk-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk

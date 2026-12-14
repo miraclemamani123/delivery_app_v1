@@ -244,6 +244,63 @@ Otra: en `lib/data/orders_dao.dart`, en `ordersOf`, cambia el filtro
 `'? IS NOT NULL'` (todos verían los pedidos de todos). La prueba **"cada
 cliente ve solo sus pedidos"** de `test/privacidad_test.dart` lo atrapa.
 
+## CI/CD con GitHub Actions
+
+Tema expuesto por un compañero ("DevOps móvil y despliegue"). Dos
+pipelines en `.github/workflows/`:
+
+| Pipeline | Cuándo corre | Qué hace |
+|---|---|---|
+| `ci.yml` | Cada push a `main`/`master` y cada Pull Request | `flutter analyze` → `flutter test` (todas las pruebas) → si pasan, compila un APK de prueba y lo deja en **Artifacts** |
+| `release.yml` | Al subir un tag `v*` (ej. `v1.0.0`) | Vuelve a probar todo → crea la llave desde los Secrets → compila el **APK y el AAB firmados** → los publica en **Releases** |
+
+Los dos usan Flutter 3.47.2 (la del proyecto). Si una prueba falla, no se
+compila nada (`needs: test`). Las pruebas no usan internet ni hardware, así
+que corren igual en la máquina de GitHub.
+
+### Firma
+
+- `android/app/build.gradle.kts` firma el release con la llave de
+  `android/key.properties` **si existe**; si no, con la de debug como
+  siempre (`flutter run --release` sigue funcionando sin llave).
+- `key.properties` y `*.jks` están en `android/.gitignore`: **la llave nunca
+  se sube**. En GitHub se arma desde 4 Secrets.
+- La clave de Gemini no va en el release: el APK publicado sale sin el
+  asistente (una clave dentro de un APK público se puede extraer).
+
+### Ponerlo en marcha (una sola vez)
+
+1. **Subir el proyecto a GitHub.** Crea el repositorio vacío en
+   github.com/new (sin README) y, en la carpeta del proyecto:
+   `git remote add origin https://github.com/TU_USUARIO/quillaexpress.git`
+   y `git push -u origin master`. En **Actions** aparece **CI** en amarillo
+   y luego en verde (unos 5 min); abajo, en Artifacts, el APK de prueba.
+2. **Crear la llave, fuera del proyecto:**
+   `mkdir -p ~/keys && keytool -genkeypair -v -keystore ~/keys/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+   (anota la contraseña y guarda una copia del archivo: sin ella no se
+   pueden publicar actualizaciones).
+3. **Secrets** (Settings → Secrets and variables → Actions → New repository
+   secret): `KEYSTORE_BASE64` (lo que da `base64 -w 0 ~/keys/upload-keystore.jks`),
+   `KEYSTORE_PASSWORD` y `KEY_PASSWORD` (la contraseña del paso 2) y
+   `KEY_ALIAS` (`upload`).
+4. **Publicar una versión:** `git tag v1.0.0 && git push origin v1.0.0`. En
+   unos minutos, **Releases → v1.0.0** tiene `quillaexpress-v1.0.0.apk`
+   (para instalar en el celular) y `.aab` (para Play Store).
+
+### Demostración: el CI detiene un error
+
+1. `git switch -c prueba-rojo`
+2. Rompe una regla, por ejemplo la de "Romperlo a propósito" (`> 10` →
+   `> 11` en `assets/db/schema.sql`).
+3. `git commit -am "Error a propósito" && git push -u origin prueba-rojo`
+   y abre el Pull Request: **Analizar y testear** sale en rojo ✗ y el APK
+   ni siquiera se compila.
+4. `git revert --no-edit HEAD && git push`: vuelve a verde. Cierra el PR
+   sin fusionar y vuelve con `git switch master`.
+
+Para Play Store faltaría cambiar el `applicationId` (`com.example.app_delivey`
+no se acepta allí), la cuenta de desarrollador y subir el `.aab`.
+
 ## Base de datos
 
 QuillaExpress usa una base de datos **SQLite incorporada**: es un archivo dentro

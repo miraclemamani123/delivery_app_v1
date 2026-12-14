@@ -1,0 +1,81 @@
+# Despliegue: al subir un tag de versión (git tag v1.0.0 && git push origin
+# v1.0.0) GitHub vuelve a probar todo y, si pasa, genera el APK y el AAB
+# FIRMADOS con la llave guardada en los Secrets y los publica en Releases.
+#
+# Secrets necesarios (Settings → Secrets and variables → Actions):
+#   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_PASSWORD, KEY_ALIAS
+# La clave de Gemini NO se incluye: el APK publicado sale sin asistente.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]                      # ① solo con tags v1.0.0, v1.1.0…
+
+permissions:
+  contents: write                     # ② permiso para crear el Release
+
+jobs:
+  test:
+    name: Analizar y testear
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  release:
+    name: Compilar, firmar y publicar
+    needs: test                       # sin pruebas en verde no hay versión
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"
+          channel: stable
+          cache: true
+
+      - name: Preparar keystore       # ③ Secrets → archivos de firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Falta el Secret KEYSTORE_BASE64 (ver README, sección CI/CD)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Compilar AAB y APK firmados   # ④ versión desde el tag
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          flutter build appbundle --release --obfuscate --split-debug-info=build/symbols \
+            --build-name=$VERSION --build-number=${{ github.run_number }}
+          flutter build apk --release --obfuscate --split-debug-info=build/symbols \
+            --build-name=$VERSION --build-number=${{ github.run_number }}
+          mv build/app/outputs/bundle/release/app-release.aab quillaexpress-$GITHUB_REF_NAME.aab
+          mv build/app/outputs/flutter-apk/app-release.apk quillaexpress-$GITHUB_REF_NAME.apk
+
+      - uses: softprops/action-gh-release@v3   # ⑤ publica los archivos
+        with:
+          files: |
+            quillaexpress-${{ github.ref_name }}.aab
+            quillaexpress-${{ github.ref_name }}.apk
