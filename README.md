@@ -195,6 +195,55 @@ Pruébalo con: *"¿Qué me recomiendas?"*, *"Algo rico por menos de S/ 15"*,
 último mundial?"* (debe decir que solo ayuda con la app). Las pruebas usan
 un Gemini falso y nunca salen a internet.
 
+## Pruebas y calidad
+
+Tema expuesto por un compañero ("Testing y aseguramiento de calidad").
+QuillaExpress tiene **323 pruebas automáticas en 31 archivos** (`test/`) que
+corren en segundos, sin celular y sin internet:
+
+```bash
+flutter test                                   # todas
+flutter test --reporter expanded test/trampas_test.dart   # una, con el nombre de cada prueba
+```
+
+Ideas del taller aplicadas al proyecto:
+
+- **La base se pasa por parámetro (inyección de dependencias).** Las clases
+  reciben la base de datos; la app les da el archivo real y las pruebas una
+  **SQLite en memoria** nueva para cada prueba
+  (`test/helpers/test_database.dart`). Lo mismo con el hardware y la red:
+  GPS, cámara, huella y Gemini son **falsos** en las pruebas
+  (`test/helpers/`), así nunca tocan datos reales ni internet.
+- **Patrón Preparar · Actuar · Verificar** y **valores límite**: 10 unidades
+  se aceptan y 11 no; un producto con máximo 6 acepta 6 y rechaza 7.
+- **"El servidor no confía en la app"** (`test/trampas_test.dart`). La app
+  valida para ayudar al usuario; la base (CHECK y triggers) valida para
+  proteger los datos. Estas pruebas son el "tramposo": escriben SQL directo,
+  sin pasar por la app (bajar el precio, envío gratis, pagar menos, saltar
+  de "en preparación" a "entregado", evidencia falsa, clave en texto plano…),
+  y comprueban que la base rechaza cada trampa con su mensaje.
+- **Tus datos son solo tuyos** (`test/privacidad_test.dart`). Dos clientes en
+  la misma base: cada uno ve solo sus pedidos y favoritos, sin sesión no se
+  paga, un negocio no ve ni cambia pedidos de otro y un repartidor no ve los
+  de otro.
+
+### Demostración: romperlo a propósito
+
+Una prueba que nunca falla no demuestra nada. Para verlo en clase:
+
+1. En `assets/db/schema.sql`, en el trigger `trg_order_items_insert_rules`,
+   cambia `+ NEW.quantity > 10;` por `+ NEW.quantity > 11;` (el error más
+   común en los bordes) y guarda.
+2. Ejecuta `flutter test --reporter expanded test/trampas_test.dart`: la
+   prueba **"pedido completo: 10 unidades sí, 11 no"** se pone en rojo con
+   *"La base aceptó la trampa: debió rechazarla"*; las demás siguen en verde.
+3. Vuelve a poner `> 10`, guarda y ejecuta otra vez: todo en verde.
+
+Otra: en `lib/data/orders_dao.dart`, en `ordersOf`, cambia el filtro
+`'o.customer_user_id = (SELECT id FROM users WHERE email = ?)'` por
+`'? IS NOT NULL'` (todos verían los pedidos de todos). La prueba **"cada
+cliente ve solo sus pedidos"** de `test/privacidad_test.dart` lo atrapa.
+
 ## Base de datos
 
 QuillaExpress usa una base de datos **SQLite incorporada**: es un archivo dentro
